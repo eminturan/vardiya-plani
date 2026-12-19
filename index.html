@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hemşire Vardiya Planı</title>
+<style>
+  :root {
+    --bg: #f5f7fb; --card: #fff; --ink: #1e293b; --mute: #64748b; --line: #e2e8f0;
+    --pri: #2563eb; --pri-ink: #fff; --bad: #dc2626; --bad-bg: #fee2e2; --ok: #16a34a; --we: #f1f5f9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 18px; max-width: 1600px; margin: auto; }
+  h1 { font-size: 17px; margin: 0 12px 0 0; white-space: nowrap; }
+  nav { display: flex; gap: 4px; background: var(--we); padding: 3px; border-radius: 10px; }
+  nav button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; cursor: pointer; font: inherit; color: var(--mute); }
+  nav button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px #0002; font-weight: 600; }
+  .grow { flex: 1; }
+  button.btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
+  button.btn:hover { border-color: #94a3b8; }
+  button.pri { background: var(--pri); border-color: var(--pri); color: var(--pri-ink); font-weight: 600; }
+  button.pri:hover { background: #1d4ed8; }
+  button.icon { border: 0; background: none; cursor: pointer; color: var(--mute); font-size: 16px; padding: 4px 8px; border-radius: 6px; }
+  button.icon:hover { background: var(--bad-bg); color: var(--bad); }
+  .status { font-size: 13px; color: var(--mute); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .dirty .dot { background: #f59e0b; }
+  main { max-width: 1600px; margin: auto; padding: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .hint { color: var(--mute); font-size: 13px; margin: 0 0 14px; }
+  .month { display: flex; align-items: center; gap: 6px; }
+  .month b { min-width: 130px; text-align: center; font-size: 16px; text-transform: capitalize; }
+  input, select { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); }
+  input:focus { outline: 2px solid #93c5fd; border-color: var(--pri); }
+  input[type=number] { width: 80px; }
+  input[type=color] { padding: 2px; width: 42px; height: 34px; }
+  table.form { border-collapse: collapse; width: 100%; }
+  table.form th { text-align: left; font-weight: 600; color: var(--mute); font-size: 12px; padding: 6px; }
+  table.form td { padding: 4px 6px; border-top: 1px solid var(--line); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+  .row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
+  .empty { text-align: center; padding: 40px; color: var(--mute); }
+
+  /* Çizelge */
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .chip { display: inline-block; min-width: 26px; padding: 1px 5px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 11px; text-align: center; }
+  .scroll { overflow: auto; border: 1px solid var(--line); border-radius: 10px; max-height: calc(100vh - 230px); }
+  table.grid { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  table.grid th, table.grid td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; padding: 0; height: 34px; min-width: 36px; }
+  table.grid thead th { position: sticky; top: 0; background: var(--card); z-index: 2; font-weight: 600; line-height: 1.1; padding: 4px 0; }
+  table.grid thead th small { display: block; color: var(--mute); font-weight: 400; }
+  table.grid .name { position: sticky; left: 0; background: var(--card); z-index: 1; text-align: left; padding: 0 10px; min-width: 170px; white-space: nowrap; font-weight: 500; }
+  table.grid thead .name { z-index: 3; }
+  table.grid .we { background: var(--we); }
+  table.grid .short { background: var(--bad-bg) !important; color: var(--bad); }
+  td.cell { cursor: pointer; }
+  td.cell:hover { outline: 2px solid var(--pri); outline-offset: -2px; }
+  td.cell .chip { font-size: 11px; }
+  td.cell.issue { box-shadow: inset 0 0 0 2px var(--bad); }
+  .leave, table.grid td.leave { background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f8fafc 4px, #f8fafc 8px); color: var(--mute); font-weight: 700; }
+  td.tot { position: sticky; right: 0; background: var(--card); min-width: 90px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
+  td.tot.over { color: var(--bad); } td.tot.under { color: #b45309; }
+  tfoot td { font-size: 11px; color: var(--mute); }
+  .warn { margin-top: 12px; background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+  .warn:empty { display: none; }
+
+  #pop { position: absolute; z-index: 50; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0003; padding: 6px; display: none; min-width: 180px; }
+  #pop .ttl { font-size: 12px; color: var(--mute); padding: 4px 8px 6px; }
+  #pop button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 7px 8px; border-radius: 6px; cursor: pointer; font: inherit; text-align: left; }
+  #pop button:hover, #pop button:focus { background: var(--we); outline: none; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 99; }
+  #toast.show { opacity: 1; }
+  .hide { display: none !important; }
+
+  @media print {
+    header, .noprint, .warn { display: none !important; }
+    main { padding: 0; } .card { border: 0; padding: 0; }
+    .scroll { max-height: none; overflow: visible; border: 0; }
+    table.grid { font-size: 9px; } table.grid th, table.grid td { min-width: 0; height: 20px; }
+    td.tot, table.grid .name { position: static; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>🏥 Vardiya Planı</h1>
+    <nav>
+      <button data-tab="plan" class="on">Çizelge</button>
+      <button data-tab="team">Ekip</button>
+      <button data-tab="settings">Ayarlar</button>
+    </nav>
+    <div class="grow"></div>
+    <span class="status" id="status"><span class="dot"></span><span id="statusText">Yükleniyor…</span></span>
+    <button class="btn pri" id="saveBtn">💾 Kaydet</button>
+  </div>
+</header>
+
+<main>
+  <!-- ÇİZELGE -->
+  <section id="tab-plan">
+    <div class="card">
+      <div class="row noprint" style="align-items:center;margin-bottom:14px">
+        <div class="month">
+          <button class="btn" id="prevM" aria-label="Önceki ay">◀</button>
+          <b id="monthLbl"></b>
+          <button class="btn" id="nextM" aria-label="Sonraki ay">▶</button>
+        </div>
+        <div class="grow"></div>
+        <button class="btn pri" id="autoBtn">✨ Otomatik Dağıt</button>
+        <button class="btn" id="clearBtn">Temizle</button>
+        <button class="btn" id="csvBtn">⬇ Excel (CSV)</button>
+        <button class="btn" onclick="print()">🖨 Yazdır</button>
+      </div>
+      <h2 class="hide" id="printTitle"></h2>
+      <div class="legend" id="legend"></div>
+      <p class="hint noprint">Hücreye tıklayıp vardiya ya da <b>İzin</b> seçin. Önce izinleri girin, sonra <b>Otomatik Dağıt</b>'a basın; izinler korunur, kalan günler dengeli şekilde dağıtılır.</p>
+      <div id="gridWrap"></div>
+      <div class="warn" id="warn"></div>
+    </div>
+  </section>
+
+  <!-- EKİP -->
+  <section id="tab-team" class="hide">
+    <div class="card">
+      <h2>Ekip</h2>
+      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat).</p>
+      <form class="row" id="addNurse" style="margin-bottom:14px">
+        <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
+        <label>Aylık hedef saat<input name="target" type="number" min="0" value="160"></label>
+        <button class="btn pri">+ Ekle</button>
+      </form>
+      <div id="teamList"></div>
+    </div>
+  </section>
+
+  <!-- AYARLAR -->
+  <section id="tab-settings" class="hide">
+    <div class="card">
+      <h2>Vardiya türleri</h2>
+      <p class="hint">Yarım / tam gün ve özel saatli vardiyalar. "Günlük ihtiyaç" o vardiyada her gün kaç hemşire gerektiğidir.</p>
+      <div id="shiftList"></div>
+      <button class="btn" id="addShift" style="margin-top:10px">+ Vardiya türü ekle</button>
+    </div>
+    <div class="card">
+      <h2>Kurallar</h2>
+      <div class="row">
+        <label>Bu saat ve üzeri vardiyadan sonra 1 gün dinlenme<input type="number" min="1" id="restAfter"></label>
+        <label>Art arda en fazla çalışma günü<input type="number" min="1" id="maxCons"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>GitHub kayıt ayarları</h2>
+      <p class="hint">Veri, deponun içindeki <code>data.json</code> dosyasına yazılır. Token yalnızca bu tarayıcıda saklanır, dosyaya yazılmaz.
+        Token: GitHub → Settings → Developer settings → Fine-grained tokens → yalnızca bu depo, <b>Contents: Read and write</b>.</p>
+      <div class="row">
+        <label>Kullanıcı / kurum<input id="ghOwner" placeholder="kullanici"></label>
+        <label>Depo<input id="ghRepo" placeholder="vardiya"></label>
+        <label>Dal<input id="ghBranch" placeholder="main" style="width:100px"></label>
+        <label>Token<input id="ghToken" type="password" placeholder="github_pat_…" style="width:260px"></label>
+        <button class="btn pri" id="ghSaveCfg">Ayarları kaydet</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Yedek</h2>
+      <div class="row">
+        <button class="btn" id="exportJson">⬇ Yedeği indir (JSON)</button>
+        <label class="btn" style="flex-direction:row;cursor:pointer">⬆ Yedekten yükle<input type="file" id="importJson" accept=".json" hidden></label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="pop" role="menu"></div>
+<div id="toast"></div>
+
+<script src="scheduler.js"></script>
+<script>
+const LS = 'hv-data', LS_GH = 'hv-github', LEAVE = Scheduler.LEAVE;
+const DEFAULT = {
+  nurses: [],
+  shifts: [
+    { id: 'T',   code: 'T',  name: 'Tam gün',       hours: 8,  color: '#2563eb', weekday: 2, weekend: 1 },
+    { id: 'Y',   code: 'Y',  name: 'Yarım gün',     hours: 4,  color: '#16a34a', weekday: 1, weekend: 0 },
+    { id: 'S12', code: '12', name: '12 saat',       hours: 12, color: '#d97706', weekday: 0, weekend: 0 },
+    { id: 'S16', code: '16', name: '16 saat',       hours: 16, color: '#ea580c', weekday: 0, weekend: 0 },
+    { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', weekday: 1, weekend: 1 },
+  ],
+  rules: { restAfter: 16, maxConsecutive: 5 },
+  schedules: {},
+};
+let data, dirty = false;
+let ym = new Date().toISOString().slice(0, 7);
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shiftById = id => data.shifts.find(s => s.id === id);
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2500); }
+function setStatus(txt) { $('#statusText').textContent = txt; $('#status').classList.toggle('dirty', dirty); }
+function changed() { dirty = true; localStorage.setItem(LS, JSON.stringify({ data, dirty })); setStatus('Kaydedilmemiş değişiklik'); render(); }
+window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+
+/* ---------- GitHub ---------- */
+function ghCfg() {
+  const c = JSON.parse(localStorage.getItem(LS_GH) || '{}');
+  // GitHub Pages adresinden (kullanici.github.io/depo) varsayılanları çıkar
+  const host = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
+  return { owner: c.owner || host, repo: c.repo || location.pathname.split('/')[1] || '', branch: c.branch || 'main', token: c.token || '' };
+}
+const ghUrl = g => `https://api.github.com/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}/contents/data.json`;
+const ghHeaders = (g, raw) => ({ Authorization: 'Bearer ' + g.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' });
+const b64 = s => { let b = ''; for (const x of new TextEncoder().encode(s)) b += String.fromCharCode(x); return btoa(b); };
+
+async function loadRemote() {
+  const g = ghCfg();
+  // Token varsa API'den oku (Pages önbelleğini atlar), yoksa yayındaki dosyayı oku
+  const r = g.token && g.owner && g.repo
+    ? await fetch(ghUrl(g) + '?ref=' + encodeURIComponent(g.branch), { headers: ghHeaders(g, true), cache: 'no-store' })
+    : await fetch('data.json', { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function save() {
+  const g = ghCfg();
+  if (!g.token || !g.owner || !g.repo) { showTab('settings'); toast('Önce GitHub kayıt ayarlarını girin'); $('#ghToken').focus(); return; }
+  $('#saveBtn').disabled = true; setStatus('Kaydediliyor…');
+  try {
+    let sha;
+    const r = await fetch(ghUrl(g) + '?ref=' + encodeURIComponent(g.branch), { headers: ghHeaders(g), cache: 'no-store' });
+    if (r.ok) sha = (await r.json()).sha; else if (r.status !== 404) throw new Error('Okuma hatası ' + r.status);
+    const p = await fetch(ghUrl(g), { method: 'PUT', headers: ghHeaders(g), body: JSON.stringify({
+      message: 'Vardiya planı güncellendi', branch: g.branch, sha,
+      content: b64(JSON.stringify(data, null, 1)),
+    }) });
+    if (!p.ok) throw new Error((await p.json().catch(() => ({}))).message || 'Yazma hatası ' + p.status);
+    dirty = false; localStorage.setItem(LS, JSON.stringify({ data, dirty }));
+    setStatus('GitHub\'a kaydedildi ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
+    toast('Kaydedildi ✓');
+  } catch (e) {
+    setStatus('Kaydedilemedi'); alert('Kaydedilemedi: ' + e.message + '\n\nToken, depo adı ve dal adını kontrol edin. Değişiklikler bu tarayıcıda duruyor.');
+  } finally { $('#saveBtn').disabled = false; }
+}
+
+/* ---------- Sekmeler ---------- */
+function showTab(t) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  ['plan', 'team', 'settings'].forEach(x => $('#tab-' + x).classList.toggle('hide', x !== t));
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- Çizelge ---------- */
+const monthName = () => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }); };
+function moveMonth(k) { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + k, 1); ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); render(); }
+$('#prevM').onclick = () => moveMonth(-1);
+$('#nextM').onclick = () => moveMonth(1);
+
+function cellHtml(v) {
+  if (v === LEAVE) return 'İZ';
+  const s = shiftById(v);
+  return s ? `<span class="chip" style="background:${esc(s.color)}">${esc(s.code)}</span>` : '';
+}
+
+function renderPlan() {
+  $('#monthLbl').textContent = $('#printTitle').textContent = monthName();
+  $('#legend').innerHTML = data.shifts.map(s => `<span>${cellHtml(s.id)} ${esc(s.name)} · ${s.hours} sa</span>`).join('') +
+    '<span><span class="chip leave">İZ</span> İzin</span>';
+  if (!data.nurses.length) {
+    $('#gridWrap').innerHTML = `<div class="empty">Henüz ekipte kimse yok.<br><br><button class="btn pri" onclick="showTab('team')">+ Hemşire ekle</button></div>`;
+    $('#warn').textContent = ''; return;
+  }
+  const n = Scheduler.daysIn(ym), s = data.schedules[ym] || {}, chk = Scheduler.check(data, ym);
+  const [y, m] = ym.split('-').map(Number);
+  const days = Array.from({ length: n }, (_, i) => i + 1);
+  const wd = d => new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
+  const we = d => Scheduler.isWeekend(ym, d) ? 'we' : '';
+  let h = '<div class="scroll"><table class="grid"><thead><tr><th class="name">Hemşire</th>';
+  h += days.map(d => `<th class="${we(d)} ${chk.missing[d] ? 'short' : ''}" title="${esc((chk.missing[d] || []).join('\n'))}">${d}<small>${wd(d)}</small></th>`).join('');
+  h += '<th class="tot" style="position:sticky;top:0;z-index:3">Saat</th></tr></thead><tbody>';
+  for (const p of data.nurses) {
+    const c = s[p.id] || {};
+    h += `<tr><td class="name">${esc(p.name)}</td>`;
+    h += days.map(d => {
+      const iss = chk.issues[p.id + '-' + d];
+      return `<td class="cell ${we(d)} ${c[d] === LEAVE ? 'leave' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || '')}">${cellHtml(c[d])}</td>`;
+    }).join('');
+    const hr = chk.hours[p.id], t = +p.target || 0;
+    h += `<td class="tot ${t && hr > t ? 'over' : t && hr < t - 8 ? 'under' : ''}">${hr} / ${t}</td></tr>`;
+  }
+  h += '</tbody><tfoot>';
+  for (const sf of data.shifts.filter(x => +x.weekday || +x.weekend)) {
+    h += `<tr><td class="name">${esc(sf.name)} (dolu/ihtiyaç)</td>` + days.map(d => {
+      const need = +(Scheduler.isWeekend(ym, d) ? sf.weekend : sf.weekday) || 0;
+      const have = data.nurses.filter(p => (s[p.id] || {})[d] === sf.id).length;
+      return `<td class="${we(d)} ${have < need ? 'short' : ''}">${need ? have + '/' + need : ''}</td>`;
+    }).join('') + '<td class="tot"></td></tr>';
+  }
+  h += '</tfoot></table></div>';
+  $('#gridWrap').innerHTML = h;
+  const short = Object.keys(chk.missing), iss = Object.keys(chk.issues).length;
+  $('#warn').innerHTML = [
+    short.length ? `⚠ <b>${short.length} günde personel eksik</b> (kırmızı sütunlar): ${short.slice(0, 8).join(', ')}${short.length > 8 ? '…' : ''}. Ekibe kişi ekleyin veya ihtiyacı azaltın.` : '',
+    iss ? `⚠ <b>${iss} hücrede kural ihlali</b> (kırmızı çerçeveli) — üzerine gelince nedeni görünür.` : '',
+  ].filter(Boolean).join('<br>');
+}
+
+/* Hücre menüsü */
+const pop = $('#pop'); let popTarget = null;
+function openPop(td) {
+  popTarget = td;
+  const p = data.nurses.find(x => x.id === td.dataset.n);
+  pop.innerHTML = `<div class="ttl">${esc(p.name)} · ${td.dataset.d} ${esc(monthName())}</div>` +
+    data.shifts.map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span style="margin-left:auto;color:var(--mute)">${s.hours} sa</span></button>`).join('') +
+    `<button data-v="${LEAVE}"><span class="chip leave">İZ</span> İzin</button><button data-v="">✕ Boş bırak</button>`;
+  const r = td.getBoundingClientRect();
+  pop.style.display = 'block';
+  pop.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - pop.offsetWidth - 10) + 'px';
+  pop.style.top = (r.bottom + scrollY + pop.offsetHeight > scrollY + innerHeight ? r.top + scrollY - pop.offsetHeight - 4 : r.bottom + scrollY + 4) + 'px';
+  pop.querySelector('button').focus();
+}
+function closePop() { pop.style.display = 'none'; popTarget?.focus(); popTarget = null; }
+$('#gridWrap').addEventListener('click', e => { const td = e.target.closest('td.cell'); if (td) openPop(td); });
+$('#gridWrap').addEventListener('keydown', e => { const td = e.target.closest('td.cell'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPop(td); } });
+pop.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const { n, d } = popTarget.dataset;
+  const s = data.schedules[ym] = data.schedules[ym] || {};
+  const c = s[n] = s[n] || {};
+  if (b.dataset.v) c[d] = b.dataset.v; else delete c[d];
+  closePop(); changed();
+  document.querySelector(`td.cell[data-n="${n}"][data-d="${d}"]`)?.focus();
+});
+document.addEventListener('click', e => { if (popTarget && !pop.contains(e.target) && !e.target.closest('td.cell')) closePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && popTarget) closePop(); });
+
+$('#autoBtn').onclick = () => {
+  if (!data.nurses.length) return showTab('team');
+  const has = Object.values(data.schedules[ym] || {}).some(c => Object.values(c).some(v => v !== LEAVE));
+  if (has && !confirm('Bu aydaki vardiyalar yeniden dağıtılacak (izinler korunur). Devam edilsin mi?')) return;
+  data.schedules[ym] = Scheduler.generate(data, ym);
+  changed(); toast('Dağıtım tamamlandı');
+};
+$('#clearBtn').onclick = () => {
+  if (!confirm('Bu aydaki tüm vardiyalar silinsin mi? (İzinler korunur)')) return;
+  for (const c of Object.values(data.schedules[ym] || {})) for (const d in c) if (c[d] !== LEAVE) delete c[d];
+  changed();
+};
+$('#csvBtn').onclick = () => {
+  const n = Scheduler.daysIn(ym), s = data.schedules[ym] || {}, hrs = Scheduler.check(data, ym).hours;
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = [['Ad Soyad', ...Array.from({ length: n }, (_, i) => i + 1), 'Toplam saat', 'Hedef']];
+  for (const p of data.nurses) rows.push([p.name, ...Array.from({ length: n }, (_, i) => { const v = (s[p.id] || {})[i + 1]; return v === LEAVE ? 'İZİN' : shiftById(v)?.code || ''; }), hrs[p.id], p.target]);
+  download('vardiya-' + ym + '.csv', '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
+};
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
+
+/* ---------- Ekip ---------- */
+function renderTeam() {
+  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th><th></th></tr>` +
+    data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%"></td>
+      <td><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
+      <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
+    : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
+}
+$('#addNurse').onsubmit = e => {
+  e.preventDefault(); const f = e.target;
+  data.nurses.push({ id: uid(), name: f.name.value.trim(), target: +f.target.value || 0 });
+  f.name.value = ''; f.name.focus(); changed(); toast('Eklendi');
+};
+$('#teamList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.nurses[t.dataset.i][t.dataset.k] = t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
+$('#teamList').addEventListener('click', e => {
+  const i = e.target.dataset.del; if (i === undefined) return;
+  const p = data.nurses[i];
+  if (!confirm(p.name + ' silinsin mi? Tüm aylardaki vardiyaları da silinir.')) return;
+  data.nurses.splice(i, 1); for (const m in data.schedules) delete data.schedules[m][p.id];
+  changed();
+});
+
+/* ---------- Ayarlar ---------- */
+function renderSettings() {
+  $('#shiftList').innerHTML = `<table class="form"><tr><th>Kısa kod</th><th>Ad</th><th>Saat</th><th>Renk</th><th>Günlük ihtiyaç (hafta içi)</th><th>Günlük ihtiyaç (hafta sonu)</th><th></th></tr>` +
+    data.shifts.map((s, i) => `<tr>
+      <td><input data-i="${i}" data-k="code" value="${esc(s.code)}" maxlength="3" style="width:60px"></td>
+      <td><input data-i="${i}" data-k="name" value="${esc(s.name)}"></td>
+      <td><input data-i="${i}" data-k="hours" type="number" min="1" max="24" value="${s.hours}"></td>
+      <td><input data-i="${i}" data-k="color" type="color" value="${esc(s.color)}"></td>
+      <td><input data-i="${i}" data-k="weekday" type="number" min="0" value="${s.weekday}"></td>
+      <td><input data-i="${i}" data-k="weekend" type="number" min="0" value="${s.weekend}"></td>
+      <td><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(s.name)} sil">🗑</button></td></tr>`).join('') + '</table>';
+  $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
+  const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').value = g.branch; $('#ghToken').value = g.token;
+}
+$('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
+$('#shiftList').addEventListener('click', e => {
+  const i = e.target.dataset.del; if (i === undefined) return;
+  const s = data.shifts[i];
+  if (!confirm(`"${s.name}" vardiya türü silinsin mi? Çizelgelerdeki bu vardiyalar da silinir.`)) return;
+  data.shifts.splice(i, 1);
+  for (const m of Object.values(data.schedules)) for (const c of Object.values(m)) for (const d in c) if (c[d] === s.id) delete c[d];
+  changed();
+});
+$('#addShift').onclick = () => { data.shifts.push({ id: uid(), code: 'Y', name: 'Yeni vardiya', hours: 8, color: '#7c3aed', weekday: 0, weekend: 0 }); changed(); };
+$('#restAfter').onchange = e => { data.rules.restAfter = +e.target.value || 24; changed(); };
+$('#maxCons').onchange = e => { data.rules.maxConsecutive = +e.target.value || 5; changed(); };
+$('#ghSaveCfg').onclick = () => {
+  localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), branch: $('#ghBranch').value.trim() || 'main', token: $('#ghToken').value.trim() }));
+  toast('GitHub ayarları bu tarayıcıya kaydedildi');
+};
+$('#exportJson').onclick = () => download('vardiya-yedek.json', JSON.stringify(data, null, 1), 'application/json');
+$('#importJson').onchange = async e => {
+  try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.nurses) || !Array.isArray(d.shifts)) throw 0; data = { ...structuredClone(DEFAULT), ...d }; changed(); toast('Yedek yüklendi'); }
+  catch { alert('Geçersiz yedek dosyası'); }
+  e.target.value = '';
+};
+
+$('#saveBtn').onclick = save;
+function render() { renderPlan(); renderTeam(); renderSettings(); }
+
+/* ---------- Başlangıç ---------- */
+(async () => {
+  const local = JSON.parse(localStorage.getItem(LS) || 'null');
+  if (local?.dirty) { data = local.data; dirty = true; setStatus('Kaydedilmemiş değişiklik'); }
+  else {
+    try { data = await loadRemote(); setStatus('Yüklendi'); }
+    catch { data = local?.data || structuredClone(DEFAULT); setStatus(local ? 'Yerel kopya' : 'Yeni plan'); }
+  }
+  data = { ...structuredClone(DEFAULT), ...data };
+  render();
+})();
+</script>
+</body>
+</html>

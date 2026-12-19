@@ -1,0 +1,30 @@
+// Çalıştır: node test.js
+const assert = require('assert');
+const S = require('./scheduler.js');
+
+const data = {
+  nurses: Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, name: 'H' + i, target: 160 })),
+  shifts: [
+    { id: 'T', name: 'Tam', hours: 8, weekday: 2, weekend: 1 },
+    { id: 'Y', name: 'Yarım', hours: 4, weekday: 1, weekend: 0 },
+    { id: 'N', name: 'Nöbet', hours: 24, weekday: 1, weekend: 1 },
+  ],
+  rules: { restAfter: 16, maxConsecutive: 5 },
+  schedules: { '2026-12': { n0: { 1: 'IZ', 2: 'IZ', 3: 'IZ' }, n1: { 10: 'IZ' } } },
+};
+
+for (let run = 0; run < 50; run++) {
+  data.schedules['2026-12'] = { ...data.schedules['2026-12'], ...S.generate(data, '2026-12') };
+  const s = data.schedules['2026-12'];
+  assert.deepStrictEqual([s.n0[1], s.n0[2], s.n0[3], s.n1[10]], ['IZ', 'IZ', 'IZ', 'IZ'], 'izinler korunmalı');
+  const r = S.check(data, '2026-12');
+  assert.deepStrictEqual(r.missing, {}, 'tüm günler dolmalı: ' + JSON.stringify(r.missing));
+  assert.deepStrictEqual(r.issues, {}, 'kural ihlali olmamalı: ' + JSON.stringify(r.issues));
+  const h = Object.values(r.hours);
+  assert(Math.max(...h) - Math.min(...h) <= 48, 'yük dengeli olmalı: ' + h);
+}
+
+// Elle yapılan hatalı atama yakalanmalı
+data.schedules['2026-12'] = { n5: { 4: 'N', 5: 'T' } };
+assert(S.check(data, '2026-12').issues['n5-5'], 'nöbet sonrası ihlal yakalanmalı');
+console.log('OK');
