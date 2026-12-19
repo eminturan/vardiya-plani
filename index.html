@@ -42,6 +42,7 @@
   table.form td { padding: 4px 6px; border-top: 1px solid var(--line); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
   .row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
+  #shiftList, #teamList { overflow-x: auto; }
   .empty { text-align: center; padding: 40px; color: var(--mute); }
 
   /* Çizelge */
@@ -144,7 +145,7 @@
   <section id="tab-settings" class="hide">
     <div class="card">
       <h2>Vardiya türleri</h2>
-      <p class="hint">Yarım / tam gün ve özel saatli vardiyalar. "Günlük ihtiyaç" o vardiyada her gün kaç hemşire gerektiğidir.</p>
+      <p class="hint">Yarım / tam gün ve özel saatli vardiyalar. "Günlük ihtiyaç" o vardiyada her gün kaç hemşire gerektiğidir. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</p>
       <div id="shiftList"></div>
       <button class="btn" id="addShift" style="margin-top:10px">+ Vardiya türü ekle</button>
     </div>
@@ -201,6 +202,7 @@ const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shiftById = id => data.shifts.find(s => s.id === id);
+const activeShifts = () => data.shifts.filter(s => s.active !== false);
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2500); }
 function setStatus(txt) { $('#statusText').textContent = txt; $('#status').classList.toggle('dirty', dirty); }
@@ -270,7 +272,7 @@ function cellHtml(v) {
 
 function renderPlan() {
   $('#monthLbl').textContent = $('#printTitle').textContent = monthName();
-  $('#legend').innerHTML = data.shifts.map(s => `<span>${cellHtml(s.id)} ${esc(s.name)} · ${s.hours} sa</span>`).join('') +
+  $('#legend').innerHTML = activeShifts().map(s => `<span>${cellHtml(s.id)} ${esc(s.name)} · ${s.hours} sa</span>`).join('') +
     '<span><span class="chip leave">İZ</span> İzin</span>';
   if (!data.nurses.length) {
     $('#gridWrap').innerHTML = `<div class="empty">Henüz ekipte kimse yok.<br><br><button class="btn pri" onclick="showTab('team')">+ Hemşire ekle</button></div>`;
@@ -295,7 +297,7 @@ function renderPlan() {
     h += `<td class="tot ${t && hr > t ? 'over' : t && hr < t - 8 ? 'under' : ''}">${hr} / ${t}</td></tr>`;
   }
   h += '</tbody><tfoot>';
-  for (const sf of data.shifts.filter(x => +x.weekday || +x.weekend)) {
+  for (const sf of activeShifts().filter(x => +x.weekday || +x.weekend)) {
     h += `<tr><td class="name">${esc(sf.name)} (dolu/ihtiyaç)</td>` + days.map(d => {
       const need = +(Scheduler.isWeekend(ym, d) ? sf.weekend : sf.weekday) || 0;
       const have = data.nurses.filter(p => (s[p.id] || {})[d] === sf.id).length;
@@ -317,7 +319,7 @@ function openPop(td) {
   popTarget = td;
   const p = data.nurses.find(x => x.id === td.dataset.n);
   pop.innerHTML = `<div class="ttl">${esc(p.name)} · ${td.dataset.d} ${esc(monthName())}</div>` +
-    data.shifts.map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span style="margin-left:auto;color:var(--mute)">${s.hours} sa</span></button>`).join('') +
+    activeShifts().map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span style="margin-left:auto;color:var(--mute)">${s.hours} sa</span></button>`).join('') +
     `<button data-v="${LEAVE}"><span class="chip leave">İZ</span> İzin</button><button data-v="">✕ Boş bırak</button>`;
   const r = td.getBoundingClientRect();
   pop.style.display = 'block';
@@ -348,8 +350,8 @@ $('#autoBtn').onclick = () => {
   changed(); toast('Dağıtım tamamlandı');
 };
 $('#clearBtn').onclick = () => {
-  if (!confirm('Bu aydaki tüm vardiyalar silinsin mi? (İzinler korunur)')) return;
-  for (const c of Object.values(data.schedules[ym] || {})) for (const d in c) if (c[d] !== LEAVE) delete c[d];
+  if (!confirm('Bu aydaki tüm vardiyalar ve izinler silinsin mi?')) return;
+  delete data.schedules[ym];
   changed();
 };
 $('#csvBtn').onclick = () => {
@@ -386,8 +388,9 @@ $('#teamList').addEventListener('click', e => {
 
 /* ---------- Ayarlar ---------- */
 function renderSettings() {
-  $('#shiftList').innerHTML = `<table class="form"><tr><th>Kısa kod</th><th>Ad</th><th>Saat</th><th>Renk</th><th>Günlük ihtiyaç (hafta içi)</th><th>Günlük ihtiyaç (hafta sonu)</th><th></th></tr>` +
-    data.shifts.map((s, i) => `<tr>
+  $('#shiftList').innerHTML = `<table class="form"><tr><th>Aktif</th><th>Kısa kod</th><th>Ad</th><th>Saat</th><th>Renk</th><th>Günlük ihtiyaç (hafta içi)</th><th>Günlük ihtiyaç (hafta sonu)</th><th></th></tr>` +
+    data.shifts.map((s, i) => `<tr style="${s.active === false ? 'opacity:.45' : ''}">
+      <td><input data-i="${i}" data-k="active" type="checkbox" ${s.active !== false ? 'checked' : ''} aria-label="${esc(s.name)} aktif" style="width:18px;height:18px"></td>
       <td><input data-i="${i}" data-k="code" value="${esc(s.code)}" maxlength="3" style="width:60px"></td>
       <td><input data-i="${i}" data-k="name" value="${esc(s.name)}"></td>
       <td><input data-i="${i}" data-k="hours" type="number" min="1" max="24" value="${s.hours}"></td>
@@ -398,11 +401,11 @@ function renderSettings() {
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
   const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').value = g.branch; $('#ghToken').value = g.token;
 }
-$('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
+$('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
 $('#shiftList').addEventListener('click', e => {
   const i = e.target.dataset.del; if (i === undefined) return;
   const s = data.shifts[i];
-  if (!confirm(`"${s.name}" vardiya türü silinsin mi? Çizelgelerdeki bu vardiyalar da silinir.`)) return;
+  if (!confirm(`"${s.name}" vardiya türü silinsin mi? Çizelgelerdeki bu vardiyalar da silinir.\n\nSadece kullanımdan kaldırmak için "Aktif" kutusunu kaldırabilirsiniz.`)) return;
   data.shifts.splice(i, 1);
   for (const m of Object.values(data.schedules)) for (const c of Object.values(m)) for (const d in c) if (c[d] === s.id) delete c[d];
   changed();

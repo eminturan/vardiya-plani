@@ -26,7 +26,7 @@
       out[p.id] = {}; hours[p.id] = 0;
       for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE) out[p.id][d] = LEAVE;
     }
-    const order = [...data.shifts].sort((a, b) => b.hours - a.hours);  // uzun vardiyalar önce yerleşir
+    const order = data.shifts.filter(x => x.active !== false).sort((a, b) => b.hours - a.hours);  // uzun vardiyalar önce yerleşir
     const load = p => hours[p.id] / (p.target || 1);
     for (let d = 1; d <= n; d++) {
       const we = isWeekend(ym, d);
@@ -51,7 +51,7 @@
     const missing = {}, issues = {}, hours = {};
     for (let d = 1; d <= n; d++) {
       const we = isWeekend(ym, d);
-      for (const sf of data.shifts) {
+      for (const sf of data.shifts.filter(x => x.active !== false)) {
         const need = +(we ? sf.weekend : sf.weekday) || 0;
         const have = data.nurses.filter(p => (s[p.id] || {})[d] === sf.id).length;
         if (have < need) (missing[d] = missing[d] || []).push(`${sf.name}: ${need - have} eksik`);

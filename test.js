@@ -8,6 +8,7 @@ const data = {
     { id: 'T', name: 'Tam', hours: 8, weekday: 2, weekend: 1 },
     { id: 'Y', name: 'Yarım', hours: 4, weekday: 1, weekend: 0 },
     { id: 'N', name: 'Nöbet', hours: 24, weekday: 1, weekend: 1 },
+    { id: 'P', name: 'Pasif', hours: 12, weekday: 3, weekend: 3, active: false },
   ],
   rules: { restAfter: 16, maxConsecutive: 5 },
   schedules: { '2026-12': { n0: { 1: 'IZ', 2: 'IZ', 3: 'IZ' }, n1: { 10: 'IZ' } } },
@@ -21,6 +22,7 @@ for (let run = 0; run < 50; run++) {
   assert.deepStrictEqual(r.missing, {}, 'tüm günler dolmalı: ' + JSON.stringify(r.missing));
   assert.deepStrictEqual(r.issues, {}, 'kural ihlali olmamalı: ' + JSON.stringify(r.issues));
   for (const d in s.n0) assert(!S.isWeekend('2026-12', d) || s.n0[d] === 'IZ', 'hafta sonu çalışmayan kişiye vardiya yazılmamalı');
+  assert(!Object.values(s).some(c => Object.values(c).includes('P')), 'pasif vardiya dağıtılmamalı');
   const h = Object.values(r.hours).slice(2);
   assert(Math.max(...h) - Math.min(...h) <= 48, 'yük dengeli olmalı: ' + h);
 }
