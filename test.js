@@ -3,7 +3,7 @@ const assert = require('assert');
 const S = require('./scheduler.js');
 
 const data = {
-  nurses: Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, name: 'H' + i, target: 160 })),
+  nurses: Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, name: 'H' + i, target: 160, noWeekend: i < 2 })),
   shifts: [
     { id: 'T', name: 'Tam', hours: 8, weekday: 2, weekend: 1 },
     { id: 'Y', name: 'Yarım', hours: 4, weekday: 1, weekend: 0 },
@@ -20,11 +20,14 @@ for (let run = 0; run < 50; run++) {
   const r = S.check(data, '2026-12');
   assert.deepStrictEqual(r.missing, {}, 'tüm günler dolmalı: ' + JSON.stringify(r.missing));
   assert.deepStrictEqual(r.issues, {}, 'kural ihlali olmamalı: ' + JSON.stringify(r.issues));
-  const h = Object.values(r.hours);
+  for (const d in s.n0) assert(!S.isWeekend('2026-12', d) || s.n0[d] === 'IZ', 'hafta sonu çalışmayan kişiye vardiya yazılmamalı');
+  const h = Object.values(r.hours).slice(2);
   assert(Math.max(...h) - Math.min(...h) <= 48, 'yük dengeli olmalı: ' + h);
 }
 
 // Elle yapılan hatalı atama yakalanmalı
 data.schedules['2026-12'] = { n5: { 4: 'N', 5: 'T' } };
 assert(S.check(data, '2026-12').issues['n5-5'], 'nöbet sonrası ihlal yakalanmalı');
+data.schedules['2026-12'] = { n0: { 5: 'T' } }; // 5 Aralık 2026 Cumartesi
+assert(S.check(data, '2026-12').issues['n0-5'], 'hafta sonu ihlali yakalanmalı');
 console.log('OK');

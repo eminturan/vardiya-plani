@@ -133,6 +133,7 @@
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
         <label>Aylık hedef saat<input name="target" type="number" min="0" value="160"></label>
+        <label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px;padding-bottom:8px"><input name="noWeekend" type="checkbox"> Hafta sonu çalışmaz</label>
         <button class="btn pri">+ Ekle</button>
       </form>
       <div id="teamList"></div>
@@ -285,7 +286,7 @@ function renderPlan() {
   h += '<th class="tot" style="position:sticky;top:0;z-index:3">Saat</th></tr></thead><tbody>';
   for (const p of data.nurses) {
     const c = s[p.id] || {};
-    h += `<tr><td class="name">${esc(p.name)}</td>`;
+    h += `<tr><td class="name">${esc(p.name)}${p.noWeekend ? ' <small style="color:var(--mute)" title="Hafta sonu çalışmaz">· H.içi</small>' : ''}</td>`;
     h += days.map(d => {
       const iss = chk.issues[p.id + '-' + d];
       return `<td class="cell ${we(d)} ${c[d] === LEAVE ? 'leave' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || '')}">${cellHtml(c[d])}</td>`;
@@ -362,18 +363,19 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 
 /* ---------- Ekip ---------- */
 function renderTeam() {
-  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th><th></th></tr>` +
+  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th><th>Hafta sonu çalışmaz</th><th></th></tr>` +
     data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%"></td>
       <td><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
+      <td><input data-i="${i}" data-k="noWeekend" type="checkbox" ${p.noWeekend ? 'checked' : ''} aria-label="${esc(p.name)} hafta sonu çalışmaz" style="width:18px;height:18px"></td>
       <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
     : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
 }
 $('#addNurse').onsubmit = e => {
   e.preventDefault(); const f = e.target;
-  data.nurses.push({ id: uid(), name: f.name.value.trim(), target: +f.target.value || 0 });
+  data.nurses.push({ id: uid(), name: f.name.value.trim(), target: +f.target.value || 0, noWeekend: f.noWeekend.checked });
   f.name.value = ''; f.name.focus(); changed(); toast('Eklendi');
 };
-$('#teamList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.nurses[t.dataset.i][t.dataset.k] = t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
+$('#teamList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.nurses[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
 $('#teamList').addEventListener('click', e => {
   const i = e.target.dataset.del; if (i === undefined) return;
   const p = data.nurses[i];
