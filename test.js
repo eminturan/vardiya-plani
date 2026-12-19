@@ -2,8 +2,11 @@
 const assert = require('assert');
 const S = require('./scheduler.js');
 
+assert.deepStrictEqual(S.weekends('2026-12'), [5, 12, 19, 26]);
+assert.deepStrictEqual(S.weekends('2026-11'), [1, 7, 14, 21, 28]); // ay pazar günü başlıyor
+
 const data = {
-  nurses: Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, name: 'H' + i, target: 160, noWeekend: i < 2, noShifts: i === 2 ? ['N'] : [] })),
+  nurses: Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, name: 'H' + i, target: 160, offWeekends: i < 2 ? { '2026-12': [5, 19] } : {}, noShifts: i === 2 ? ['N'] : [] })),
   shifts: [
     { id: 'T', name: 'Tam', hours: 8, weekday: 2, weekend: 1 },
     { id: 'Y', name: 'Yarım', hours: 4, weekday: 1, weekend: 0 },
@@ -21,7 +24,7 @@ for (let run = 0; run < 50; run++) {
   const r = S.check(data, '2026-12');
   assert.deepStrictEqual(r.missing, {}, 'tüm günler dolmalı: ' + JSON.stringify(r.missing));
   assert.deepStrictEqual(r.issues, {}, 'kural ihlali olmamalı: ' + JSON.stringify(r.issues));
-  for (const d in s.n0) assert(!S.isWeekend('2026-12', d) || s.n0[d] === 'IZ', 'hafta sonu çalışmayan kişiye vardiya yazılmamalı');
+  for (const d of [5, 6, 19, 20]) assert(!s.n0[d], 'çalışmayacağı hafta sonuna vardiya yazılmamalı');
   assert(!Object.values(s).some(c => Object.values(c).includes('P')), 'pasif vardiya dağıtılmamalı');
   assert(!Object.values(s.n2).includes('N'), 'istemediği vardiya yazılmamalı');
   const h = Object.values(r.hours).slice(3);

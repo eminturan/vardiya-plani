@@ -61,6 +61,9 @@
   td.cell { cursor: pointer; }
   td.cell:hover { outline: 2px solid var(--pri); outline-offset: -2px; }
   td.cell .chip { font-size: 11px; }
+  td.cell.off { color: #94a3b8; font-weight: 700; }
+  .wk { border: 1px solid #bfdbfe; background: #dbeafe; color: #1d4ed8; border-radius: 6px; padding: 3px 7px; margin: 1px; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+  .wk[aria-pressed=false] { background: #fff; border-color: var(--line); color: #94a3b8; text-decoration: line-through; }
   td.cell.issue { box-shadow: inset 0 0 0 2px var(--bad); }
   .leave, table.grid td.leave { background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f8fafc 4px, #f8fafc 8px); color: var(--mute); font-weight: 700; }
   td.tot { position: sticky; right: 0; background: var(--card); min-width: 90px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
@@ -130,11 +133,10 @@
   <section id="tab-team" class="hide">
     <div class="card">
       <h2>Ekip</h2>
-      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat). Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
+      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat). Hafta sonu düğmelerinde mavi olanlar kişinin o ay çalışacağı hafta sonlarıdır; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
         <label>Aylık hedef saat<input name="target" type="number" min="0" value="160"></label>
-        <label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px;padding-bottom:8px"><input name="noWeekend" type="checkbox"> Hafta sonu çalışmaz</label>
         <button class="btn pri">+ Ekle</button>
       </form>
       <div id="teamList"></div>
@@ -288,10 +290,10 @@ function renderPlan() {
   h += '<th class="tot" style="position:sticky;top:0;z-index:3">Saat</th></tr></thead><tbody>';
   for (const p of data.nurses) {
     const c = s[p.id] || {};
-    h += `<tr><td class="name">${esc(p.name)}${p.noWeekend ? ' <small style="color:var(--mute)" title="Hafta sonu çalışmaz">· H.içi</small>' : ''}</td>`;
+    h += `<tr><td class="name">${esc(p.name)}</td>`;
     h += days.map(d => {
-      const iss = chk.issues[p.id + '-' + d];
-      return `<td class="cell ${we(d)} ${c[d] === LEAVE ? 'leave' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || '')}">${cellHtml(c[d])}</td>`;
+      const iss = chk.issues[p.id + '-' + d], off = !c[d] && Scheduler.weekendOff(p, ym, d);
+      return `<td class="cell ${we(d)} ${c[d] === LEAVE ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (off ? 'Bu hafta sonu çalışmıyor' : ''))}">${off ? '–' : cellHtml(c[d])}</td>`;
     }).join('');
     const hr = chk.hours[p.id], t = +p.target || 0;
     h += `<td class="tot ${t && hr > t ? 'over' : t && hr < t - 8 ? 'under' : ''}">${hr} / ${t}</td></tr>`;
@@ -365,17 +367,20 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 
 /* ---------- Ekip ---------- */
 function renderTeam() {
-  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th><th>Hafta sonu çalışmaz</th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
+  const n = Scheduler.daysIn(ym), wks = Scheduler.weekends(ym);
+  const wkLabel = d => d + (d + 1 <= n && Scheduler.isWeekend(ym, d + 1) && Scheduler.weekendKey(ym, d + 1) === d ? '-' + (d + 1) : '');
+  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th>
+    <th style="white-space:nowrap">Çalışacağı hafta sonları<br><span style="font-weight:400"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><span style="text-transform:capitalize">${esc(monthName())}</span><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
     data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%;min-width:170px"></td>
       <td><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
-      <td><input data-i="${i}" data-k="noWeekend" type="checkbox" ${p.noWeekend ? 'checked' : ''} aria-label="${esc(p.name)} hafta sonu çalışmaz" style="width:18px;height:18px"></td>
+      <td style="white-space:nowrap">${wks.map(d => { const on = !Scheduler.weekendOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())} hafta sonu">${wkLabel(d)}</button>`; }).join('')}</td>
       ${activeShifts().map(sf => `<td style="text-align:center"><input data-i="${i}" data-shift="${sf.id}" type="checkbox" ${(p.noShifts || []).includes(sf.id) ? '' : 'checked'} aria-label="${esc(p.name)} ${esc(sf.name)} çalışabilir" style="width:18px;height:18px"></td>`).join('')}
       <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
     : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
 }
 $('#addNurse').onsubmit = e => {
   e.preventDefault(); const f = e.target;
-  data.nurses.push({ id: uid(), name: f.name.value.trim(), target: +f.target.value || 0, noWeekend: f.noWeekend.checked });
+  data.nurses.push({ id: uid(), name: f.name.value.trim(), target: +f.target.value || 0 });
   f.name.value = ''; f.name.focus(); changed(); toast('Eklendi');
 };
 $('#teamList').addEventListener('change', e => {
@@ -383,7 +388,14 @@ $('#teamList').addEventListener('change', e => {
   if (t.dataset.shift) { const p = data.nurses[t.dataset.i], no = (p.noShifts || []).filter(x => x !== t.dataset.shift); p.noShifts = t.checked ? no : [...no, t.dataset.shift]; return changed(); }
   if (t.dataset.k) { data.nurses[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
 $('#teamList').addEventListener('click', e => {
-  const i = e.target.dataset.del; if (i === undefined) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mv) return moveMonth(+b.dataset.mv);
+  if (b.dataset.wk) {
+    const p = data.nurses[b.dataset.i], k = +b.dataset.wk, ow = p.offWeekends = p.offWeekends || {};
+    ow[ym] = (ow[ym] || []).includes(k) ? ow[ym].filter(x => x !== k) : [...(ow[ym] || []), k];
+    return changed();
+  }
+  const i = b.dataset.del; if (i === undefined) return;
   const p = data.nurses[i];
   if (!confirm(p.name + ' silinsin mi? Tüm aylardaki vardiyaları da silinir.')) return;
   data.nurses.splice(i, 1); for (const m in data.schedules) delete data.schedules[m][p.id];

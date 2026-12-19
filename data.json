@@ -1,12 +1,70 @@
 {
- "nurses": [],
- "shifts": [
-  { "id": "T", "code": "T", "name": "Tam gün", "hours": 8, "color": "#2563eb", "weekday": 2, "weekend": 1 },
-  { "id": "Y", "code": "Y", "name": "Yarım gün", "hours": 4, "color": "#16a34a", "weekday": 1, "weekend": 0 },
-  { "id": "S12", "code": "12", "name": "12 saat", "hours": 12, "color": "#d97706", "weekday": 0, "weekend": 0 },
-  { "id": "S16", "code": "16", "name": "16 saat", "hours": 16, "color": "#ea580c", "weekday": 0, "weekend": 0 },
-  { "id": "S24", "code": "24", "name": "24 saat nöbet", "hours": 24, "color": "#dc2626", "weekday": 1, "weekend": 1 }
+ "nurses": [
+  {
+   "id": "yr8fl1j",
+   "name": "emin turan",
+   "target": 160,
+   "noWeekend": false
+  },
+  {
+   "id": "wg0oiov",
+   "name": "muradiye turan",
+   "target": 160,
+   "noWeekend": false
+  }
  ],
- "rules": { "restAfter": 16, "maxConsecutive": 5 },
- "schedules": {}
+ "shifts": [
+  {
+   "id": "T",
+   "code": "T",
+   "name": "Tam gün",
+   "hours": 8,
+   "color": "#2563eb",
+   "weekday": 2,
+   "weekend": 1
+  },
+  {
+   "id": "Y",
+   "code": "Y",
+   "name": "Yarım gün",
+   "hours": 4,
+   "color": "#16a34a",
+   "weekday": 1,
+   "weekend": 0
+  },
+  {
+   "id": "S12",
+   "code": "12",
+   "name": "12 saat",
+   "hours": 12,
+   "color": "#d97706",
+   "weekday": 0,
+   "weekend": 0
+  },
+  {
+   "id": "S16",
+   "code": "16",
+   "name": "16 saat",
+   "hours": 16,
+   "color": "#ea580c",
+   "weekday": 0,
+   "weekend": 0
+  },
+  {
+   "id": "S24",
+   "code": "24",
+   "name": "24 saat nöbet",
+   "hours": 24,
+   "color": "#dc2626",
+   "weekday": 1,
+   "weekend": 1
+  }
+ ],
+ "rules": {
+  "restAfter": 16,
+  "maxConsecutive": 5
+ },
+ "schedules": {
+  "2026-12": {}
+ }
 }
