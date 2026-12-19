@@ -4,6 +4,11 @@
 
   function daysIn(ym) { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); }
   function isWeekend(ym, d) { const [y, m] = ym.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); return w === 0 || w === 6; }
+  // Hafta sonu anahtarı: cumartesinin gün numarası (ay pazar ile başlıyorsa o pazar)
+  function weekendKey(ym, d) { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, d).getDay() === 0 && d > 1 ? d - 1 : d; }
+  function weekends(ym) { const r = []; for (let d = 1; d <= daysIn(ym); d++) if (isWeekend(ym, d) && weekendKey(ym, d) === d) r.push(d); return r; }
+  // Kişi o ay bu hafta sonunu çalışmayacak olarak işaretlenmiş mi
+  function weekendOff(p, ym, d) { return isWeekend(ym, d) && ((p.offWeekends || {})[ym] || []).includes(weekendKey(ym, d)); }
   function shiftMap(data) { return Object.fromEntries(data.shifts.map(s => [s.id, s])); }
 
   // d gününden önce kesintisiz çalışılan gün sayısı
@@ -34,7 +39,7 @@
         let need = +(we ? s.weekend : s.weekday) || 0;
         if (!need) continue;
         // yük oranı en düşük olan önce; eşitlikte rastgele
-        const cands = data.nurses.filter(p => !(we && p.noWeekend) && !(p.noShifts || []).includes(s.id) && canWork(out[p.id], d, sh, data.rules))
+        const cands = data.nurses.filter(p => !weekendOff(p, ym, d) && !(p.noShifts || []).includes(s.id) && canWork(out[p.id], d, sh, data.rules))
           .map(p => ({ p, r: rnd() })).sort((a, b) => load(a.p) - load(b.p) || a.r - b.r);
         for (const { p } of cands) {
           if (!need) break;
@@ -63,7 +68,7 @@
         if (!sh[c[d]]) continue;
         hours[p.id] += sh[c[d]].hours;
         const prev = sh[c[d - 1]];
-        if (p.noWeekend && isWeekend(ym, d)) issues[p.id + '-' + d] = 'Hafta sonu çalışmıyor';
+        if (weekendOff(p, ym, d)) issues[p.id + '-' + d] = 'Bu hafta sonu çalışmıyor';
         else if ((p.noShifts || []).includes(c[d])) issues[p.id + '-' + d] = `${sh[c[d]].name} vardiyasında çalışmıyor`;
         else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `${prev.hours} saatlik vardiya sonrası dinlenme yok`;
         else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `${data.rules.maxConsecutive} günden fazla art arda çalışma`;
@@ -72,6 +77,6 @@
     return { missing, issues, hours };
   }
 
-  const api = { LEAVE, daysIn, isWeekend, generate, check };
+  const api = { LEAVE, daysIn, isWeekend, weekendKey, weekends, weekendOff, generate, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);
