@@ -34,7 +34,7 @@
         let need = +(we ? s.weekend : s.weekday) || 0;
         if (!need) continue;
         // yük oranı en düşük olan önce; eşitlikte rastgele
-        const cands = data.nurses.filter(p => !(we && p.noWeekend) && canWork(out[p.id], d, sh, data.rules))
+        const cands = data.nurses.filter(p => !(we && p.noWeekend) && !(p.noShifts || []).includes(s.id) && canWork(out[p.id], d, sh, data.rules))
           .map(p => ({ p, r: rnd() })).sort((a, b) => load(a.p) - load(b.p) || a.r - b.r);
         for (const { p } of cands) {
           if (!need) break;
@@ -64,6 +64,7 @@
         hours[p.id] += sh[c[d]].hours;
         const prev = sh[c[d - 1]];
         if (p.noWeekend && isWeekend(ym, d)) issues[p.id + '-' + d] = 'Hafta sonu çalışmıyor';
+        else if ((p.noShifts || []).includes(c[d])) issues[p.id + '-' + d] = `${sh[c[d]].name} vardiyasında çalışmıyor`;
         else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `${prev.hours} saatlik vardiya sonrası dinlenme yok`;
         else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `${data.rules.maxConsecutive} günden fazla art arda çalışma`;
       }

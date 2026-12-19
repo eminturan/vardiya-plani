@@ -130,7 +130,7 @@
   <section id="tab-team" class="hide">
     <div class="card">
       <h2>Ekip</h2>
-      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat).</p>
+      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat). Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
         <label>Aylık hedef saat<input name="target" type="number" min="0" value="160"></label>
@@ -365,10 +365,11 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 
 /* ---------- Ekip ---------- */
 function renderTeam() {
-  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th><th>Hafta sonu çalışmaz</th><th></th></tr>` +
-    data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%"></td>
+  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th><th>Hafta sonu çalışmaz</th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
+    data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%;min-width:170px"></td>
       <td><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
       <td><input data-i="${i}" data-k="noWeekend" type="checkbox" ${p.noWeekend ? 'checked' : ''} aria-label="${esc(p.name)} hafta sonu çalışmaz" style="width:18px;height:18px"></td>
+      ${activeShifts().map(sf => `<td style="text-align:center"><input data-i="${i}" data-shift="${sf.id}" type="checkbox" ${(p.noShifts || []).includes(sf.id) ? '' : 'checked'} aria-label="${esc(p.name)} ${esc(sf.name)} çalışabilir" style="width:18px;height:18px"></td>`).join('')}
       <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
     : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
 }
@@ -377,7 +378,10 @@ $('#addNurse').onsubmit = e => {
   data.nurses.push({ id: uid(), name: f.name.value.trim(), target: +f.target.value || 0, noWeekend: f.noWeekend.checked });
   f.name.value = ''; f.name.focus(); changed(); toast('Eklendi');
 };
-$('#teamList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.nurses[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
+$('#teamList').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.shift) { const p = data.nurses[t.dataset.i], no = (p.noShifts || []).filter(x => x !== t.dataset.shift); p.noShifts = t.checked ? no : [...no, t.dataset.shift]; return changed(); }
+  if (t.dataset.k) { data.nurses[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
 $('#teamList').addEventListener('click', e => {
   const i = e.target.dataset.del; if (i === undefined) return;
   const p = data.nurses[i];
