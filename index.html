@@ -156,9 +156,18 @@
   <section id="tab-settings" class="hide">
     <div class="card">
       <h2>Vardiya türleri</h2>
-      <p class="hint">8 saat: gündüz. 16 saat: mesai bitiminden ertesi sabaha kadar. 24 saat: sabahtan ertesi sabaha kadar. "Günlük ihtiyaç" o vardiyada her gün kaç hemşire gerektiğidir. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</p>
+      <p class="hint">Gündüz ve Gece kutuları, o vardiyada çalışanın hangi dönemde sayılacağını gösterir: 8 saat gündüze, 16 saat (mesai bitiminden sabaha) geceye, 24 saat ikisine de sayılır. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</p>
       <div id="shiftList"></div>
       <button class="btn" id="addShift" style="margin-top:10px">+ Vardiya türü ekle</button>
+    </div>
+    <div class="card">
+      <h2>Günlük ihtiyaç</h2>
+      <p class="hint">Aynı anda en az kaç kişi çalışmalı. 24 saat çalışan hem gündüze hem geceye sayılır.</p>
+      <table class="form" id="needTable" style="max-width:480px">
+          <tr><th></th><th>Hafta içi</th><th>Hafta sonu</th></tr>
+          <tr><td><b>Gündüz</b></td><td><input type="number" min="0" data-need="day.weekday" aria-label="Gündüz hafta içi"> kişi</td><td><input type="number" min="0" data-need="day.weekend" aria-label="Gündüz hafta sonu"> kişi</td></tr>
+          <tr><td><b>Gece</b></td><td><input type="number" min="0" data-need="night.weekday" aria-label="Gece hafta içi"> kişi</td><td><input type="number" min="0" data-need="night.weekend" aria-label="Gece hafta sonu"> kişi</td></tr>
+      </table>
     </div>
     <div class="card">
       <h2>Kurallar</h2>
@@ -197,16 +206,17 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=3"></script>
+<script src="scheduler.js?v=4"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
   nurses: [],
   shifts: [
-    { id: 'T',   code: '8',  name: 'Gündüz',        hours: 8,  color: '#2563eb', weekday: 2, weekend: 1 },
-    { id: 'S16', code: '16', name: 'Gece',          hours: 16, color: '#ea580c', weekday: 0, weekend: 0 },
-    { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', weekday: 1, weekend: 1 },
+    { id: 'T',   code: '8',  name: '8 saat',        hours: 8,  color: '#2563eb', day: true,  night: false },
+    { id: 'S16', code: '16', name: '16 saat',       hours: 16, color: '#ea580c', day: false, night: true },
+    { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', day: true,  night: true },
   ],
+  need: { day: { weekday: 5, weekend: 5 }, night: { weekday: 5, weekend: 5 } },
   rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8 },
   schedules: {},
 };
@@ -314,11 +324,10 @@ function renderPlan() {
     h += `<td class="tot ${t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''}">${hr} / ${t}</td></tr>`;
   }
   h += '</tbody><tfoot>';
-  for (const sf of activeShifts().filter(x => +x.weekday || +x.weekend)) {
-    h += `<tr><td class="name">${esc(sf.name)} (dolu/ihtiyaç)</td>` + days.map(d => {
-      const need = +(Scheduler.isWeekend(ym, d) ? sf.weekend : sf.weekday) || 0;
-      const have = data.nurses.filter(p => (s[p.id] || {})[d] === sf.id).length;
-      return `<td class="${we(d)} ${have < need ? 'short' : ''}">${need ? have + '/' + need : ''}</td>`;
+  for (const [k, name] of Object.entries(Scheduler.PERIODS)) {
+    h += `<tr><td class="name">${name} (kişi/ihtiyaç)</td>` + days.map(d => {
+      const need = Scheduler.needOf(data, ym, d, k), have = Scheduler.haveOf(data, ym, d, k);
+      return `<td class="${we(d)} ${have < need ? 'short' : ''}">${have}/${need}</td>`;
     }).join('') + '<td class="tot"></td></tr>';
   }
   h += '</tfoot></table></div>';
@@ -446,16 +455,17 @@ $('#teamList').addEventListener('click', e => {
 
 /* ---------- Ayarlar ---------- */
 function renderSettings() {
-  $('#shiftList').innerHTML = `<table class="form"><tr><th>Aktif</th><th>Kısa kod</th><th>Ad</th><th>Saat</th><th>Renk</th><th>Günlük ihtiyaç (hafta içi)</th><th>Günlük ihtiyaç (hafta sonu)</th><th></th></tr>` +
+  $('#shiftList').innerHTML = `<table class="form"><tr><th>Aktif</th><th>Kısa kod</th><th>Ad</th><th>Saat</th><th>Renk</th><th>Gündüz</th><th>Gece</th><th></th></tr>` +
     data.shifts.map((s, i) => `<tr style="${s.active === false ? 'opacity:.45' : ''}">
       <td><input data-i="${i}" data-k="active" type="checkbox" ${s.active !== false ? 'checked' : ''} aria-label="${esc(s.name)} aktif" style="width:18px;height:18px"></td>
       <td><input data-i="${i}" data-k="code" value="${esc(s.code)}" maxlength="3" style="width:60px"></td>
       <td><input data-i="${i}" data-k="name" value="${esc(s.name)}"></td>
       <td><input data-i="${i}" data-k="hours" type="number" min="1" max="24" value="${s.hours}"></td>
       <td><input data-i="${i}" data-k="color" type="color" value="${esc(s.color)}"></td>
-      <td><input data-i="${i}" data-k="weekday" type="number" min="0" value="${s.weekday}"></td>
-      <td><input data-i="${i}" data-k="weekend" type="number" min="0" value="${s.weekend}"></td>
+      <td><input data-i="${i}" data-k="day" type="checkbox" ${s.day ? 'checked' : ''} aria-label="${esc(s.name)} gündüze sayılır" style="width:18px;height:18px"></td>
+      <td><input data-i="${i}" data-k="night" type="checkbox" ${s.night ? 'checked' : ''} aria-label="${esc(s.name)} geceye sayılır" style="width:18px;height:18px"></td>
       <td><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(s.name)} sil">🗑</button></td></tr>`).join('') + '</table>';
+  document.querySelectorAll('[data-need]').forEach(e => { const [k, w] = e.dataset.need.split('.'); e.value = data.need[k][w]; });
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
   $('#maxExtra').value = data.rules.maxExtra; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
   const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').textContent = g.branch; $('#ghToken').value = g.token;
@@ -469,7 +479,8 @@ $('#shiftList').addEventListener('click', e => {
   for (const m of Object.values(data.schedules)) for (const c of Object.values(m)) for (const d in c) if (c[d] === s.id) delete c[d];
   changed();
 });
-$('#addShift').onclick = () => { data.shifts.push({ id: uid(), code: 'Y', name: 'Yeni vardiya', hours: 8, color: '#7c3aed', weekday: 0, weekend: 0 }); changed(); };
+$('#addShift').onclick = () => { data.shifts.push({ id: uid(), code: 'Y', name: 'Yeni vardiya', hours: 8, color: '#7c3aed', day: true, night: false }); changed(); };
+$('#needTable').onchange = e => { const [k, w] = e.target.dataset.need.split('.'); data.need[k][w] = Math.max(0, +e.target.value || 0); changed(); };
 $('#restAfter').onchange = e => { data.rules.restAfter = +e.target.value || 24; changed(); };
 $('#maxCons').onchange = e => { data.rules.maxConsecutive = +e.target.value || 5; changed(); };
 $('#maxExtra').onchange = e => { data.rules.maxExtra = Math.max(0, +e.target.value || 0); changed(); };

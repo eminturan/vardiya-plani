@@ -10,11 +10,12 @@ assert.deepStrictEqual(S.migrate({ nurses: [{ id: 'a', offWeekends: { '2026-12':
 const data = {
   nurses: Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, name: 'H' + i, target: 120, offDays: i < 2 ? { '2026-12': [5, 9, 19, 20] } : {}, noShifts: i === 2 ? ['N'] : [] })),
   shifts: [
-    { id: 'T', name: 'Tam', hours: 8, weekday: 2, weekend: 1 },
-    { id: 'Y', name: 'Yarım', hours: 4, weekday: 1, weekend: 0 },
-    { id: 'N', name: 'Nöbet', hours: 24, weekday: 1, weekend: 1 },
-    { id: 'P', name: 'Pasif', hours: 12, weekday: 3, weekend: 3, active: false },
+    { id: 'T', name: 'Tam', hours: 8, day: true },
+    { id: 'Y', name: 'Yarım', hours: 4, day: true },
+    { id: 'N', name: 'Nöbet', hours: 24, day: true, night: true },
+    { id: 'P', name: 'Pasif', hours: 12, day: true, active: false },
   ],
+  need: { day: { weekday: 4, weekend: 2 }, night: { weekday: 1, weekend: 1 } },
   rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 16 },
   schedules: { '2026-12': { n0: { 1: 'IZ', 2: 'IZ', 3: 'IZ' }, n1: { 8: 'YOL', 9: 'YOL', 10: 'IZ' } } },
 };
@@ -32,22 +33,28 @@ for (let run = 0; run < 5; run++) {
   for (const h of Object.values(r.hours)) assert(h >= 120 && h <= 136, 'saat hedef aralığında olmalı: ' + h);
 }
 
-// Gerçek ekip düzeni: 13 kişi yalnız 24, 6 kişi 8/16; herkes 208–216 saat
+// Gerçek ekip düzeni: 13 kişi yalnız 24, 6 kişi 8/16; her gün gündüz 5, gece 5 kişi; herkes 208–216 saat
 const ekip = {
   nurses: Array.from({ length: 19 }, (_, i) => ({ id: 'k' + i, target: 208, noShifts: i < 13 ? ['T', 'G'] : ['N'] })),
-  shifts: [{ id: 'T', name: '8', hours: 8, weekday: 2, weekend: 1 }, { id: 'G', name: '16', hours: 16, weekday: 5, weekend: 0 }, { id: 'N', name: '24', hours: 24, weekday: 5, weekend: 1 }],
+  shifts: [{ id: 'T', name: '8', hours: 8 }, { id: 'G', name: '16', hours: 16 }, { id: 'N', name: '24', hours: 24 }],
+  need: { day: { weekday: 5, weekend: 5 }, night: { weekday: 5, weekend: 5 } },
   rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8 }, schedules: {},
 };
-// 13 kişi × 9 nöbet = 117: Ocak ve Şubat ihtiyacına yeter, Mart'ta (123) en az 6 nöbet boş kalır
-for (const [ym, bos] of [['2027-01', 0], ['2027-02', 0], ['2027-03', 6]]) {
+S.migrate(ekip); // 8 → gündüz, 16 → gece, 24 → ikisi
+assert.deepStrictEqual(ekip.shifts.map(s => [s.day, s.night]), [[true, false], [false, true], [true, true]]);
+for (const ym of ['2027-01', '2027-02', '2027-03']) {
   ekip.schedules[ym] = S.generate(ekip, ym);
   const r = S.check(ekip, ym);
   assert.deepStrictEqual(r.issues, {}, ym + ' kural ihlali olmamalı');
   for (const [id, h] of Object.entries(r.hours)) assert(h >= 208 && h <= 216, `${ym} ${id}: ${h} saat`);
-  const eksik = Object.values(r.missing).flat().filter(x => x.startsWith('24')).reduce((t, x) => t + +x.match(/: (\d+)/)[1], 0);
-  assert.strictEqual(eksik, bos, ym + ' boş kalan 24 saat nöbeti');
+  assert.deepStrictEqual(r.missing, {}, ym + ' gündüz ve gece 5 kişi olmalı');
 }
 assert.notDeepStrictEqual(S.generate(ekip, '2027-01'), S.generate(ekip, '2027-01'), 'her dağıtım farklı olmalı');
+
+// 24 saat iki döneme de, 16 yalnız geceye sayılır
+ekip.schedules['2027-04'] = { k0: { 1: 'N' }, k13: { 1: 'G' }, k14: { 1: 'T' }, k15: { 1: 'T' } };
+assert.deepStrictEqual([S.haveOf(ekip, '2027-04', 1, 'day'), S.haveOf(ekip, '2027-04', 1, 'night')], [3, 2]);
+assert.deepStrictEqual(S.check(ekip, '2027-04').missing[1], ['Gündüz: 2 eksik', 'Gece: 3 eksik']);
 
 // Elle yapılan hatalı atama yakalanmalı
 data.schedules['2026-12'] = { n5: { 4: 'N', 5: 'T' } };

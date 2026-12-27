@@ -173,8 +173,8 @@
    "name": "8 saat",
    "hours": 8,
    "color": "#2563eb",
-   "weekday": 2,
-   "weekend": 1
+   "day": true,
+   "night": false
   },
   {
    "id": "S16",
@@ -182,9 +182,9 @@
    "name": "16 saat",
    "hours": 16,
    "color": "#ea580c",
-   "weekday": 5,
-   "weekend": 0,
-   "active": true
+   "active": true,
+   "day": false,
+   "night": true
   },
   {
    "id": "S24",
@@ -192,8 +192,8 @@
    "name": "24 saat nöbet",
    "hours": 24,
    "color": "#dc2626",
-   "weekday": 5,
-   "weekend": 1
+   "day": true,
+   "night": true
   }
  ],
  "rules": {
@@ -204,5 +204,15 @@
  },
  "schedules": {
   "2026-12": {}
+ },
+ "need": {
+  "day": {
+   "weekday": 5,
+   "weekend": 5
+  },
+  "night": {
+   "weekday": 5,
+   "weekend": 5
+  }
  }
 }

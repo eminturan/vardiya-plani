@@ -40,9 +40,22 @@
       }
       delete p.offWeekends;
     }
+    // Eski kayıt: ihtiyaç vardiya türü başına tutuluyordu
+    for (const s of data.shifts || []) {
+      if (s.day === undefined) { s.day = s.hours < 16 || s.hours >= 24; s.night = s.hours >= 16; }
+      delete s.weekday; delete s.weekend;
+    }
     return data;
   }
   function shiftMap(data) { return Object.fromEntries(data.shifts.map(s => [s.id, s])); }
+
+  // İhtiyaç dönemleri: 8 saat gündüzü, 16 geceyi, 24 ikisini de doldurur (vardiyanın day/night alanları)
+  const PERIODS = { day: 'Gündüz', night: 'Gece' };
+  function needOf(data, ym, d, k) { return +data.need[k][isWeekend(ym, d) ? 'weekend' : 'weekday'] || 0; }
+  function haveOf(data, ym, d, k) {
+    const sh = shiftMap(data), s = data.schedules[ym] || {};
+    return data.nurses.filter(p => sh[(s[p.id] || {})[d]]?.[k]).length;
+  }
 
   // d gününden önce kesintisiz çalışılan gün sayısı
   // shortcut: önceki ayın son günleri hesaba katılmıyor; ay geçişlerinde kural gerekirse eklenir.
@@ -68,11 +81,12 @@
   }
   function attempt(data, ym, rnd) {
     const n = daysIn(ym), sh = shiftMap(data), rules = data.rules, old = data.schedules[ym] || {};
-    const need = {}, have = {}, usable = {};                            // gün → vardiya → kişi sayısı
+    const ks = Object.keys(PERIODS), covers = Object.fromEntries(data.shifts.map(s => [s.id, ks.filter(k => s[k])]));
+    const need = {}, have = {}, usable = {};                            // gün → dönem → kişi sayısı
     for (let d = 1; d <= n; d++) {
       need[d] = {}; have[d] = {};
-      for (const s of data.shifts) { need[d][s.id] = s.active === false ? 0 : +(isWeekend(ym, d) ? s.weekend : s.weekday) || 0; have[d][s.id] = 0; }
-      usable[d] = data.shifts.filter(s => need[d][s.id] > 0).map(s => s.id);
+      for (const k of ks) { need[d][k] = needOf(data, ym, d, k); have[d][k] = 0; }
+      usable[d] = data.shifts.filter(s => s.active !== false && covers[s.id].some(k => need[d][k] > 0)).map(s => s.id);
     }
     const people = data.nurses.map(p => {
       const cells = {}, target = +p.target || 0;
@@ -89,17 +103,17 @@
     if (!people.length) return { out, score: 0 };
 
     // Eksik karesel: eksikler tek güne yığılmaz, aya yayılır
-    const slot = (d, id) => { const m = need[d][id] - have[d][id]; return m > 0 ? 1.25 * sh[id].hours * m * m : 2 * m * m; };
+    const slot = (d, k) => { const m = need[d][k] - have[d][k]; return m > 0 ? 20 * m * m : 2 * m * m; };
     const person = q => q.hours < q.target ? 1.5 * (q.target - q.hours) : 0.1 * (q.hours - q.target);
     const pick = a => a[Math.floor(rnd() * a.length)];
     const put = (q, d, id) => {
       const cur = q.cells[d];
-      if (cur) { have[d][cur]--; q.hours -= sh[cur].hours; delete q.cells[d]; }
-      if (id) { q.cells[d] = id; have[d][id]++; q.hours += sh[id].hours; }
+      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; delete q.cells[d]; }
+      if (id) { q.cells[d] = id; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; }
     };
     const cost = (touched, qs) => {
       let c = 0;
-      for (const d of touched) for (const id of usable[d]) c += slot(d, id);
+      for (const d of touched) for (const k of ks) c += slot(d, k);
       for (const q of qs) c += person(q);
       return c;
     };
@@ -137,11 +151,9 @@
     const n = daysIn(ym), sh = shiftMap(data), s = data.schedules[ym] || {};
     const missing = {}, issues = {}, hours = {};
     for (let d = 1; d <= n; d++) {
-      const we = isWeekend(ym, d);
-      for (const sf of data.shifts.filter(x => x.active !== false)) {
-        const need = +(we ? sf.weekend : sf.weekday) || 0;
-        const have = data.nurses.filter(p => (s[p.id] || {})[d] === sf.id).length;
-        if (have < need) (missing[d] = missing[d] || []).push(`${sf.name}: ${need - have} eksik`);
+      for (const k in PERIODS) {
+        const m = needOf(data, ym, d, k) - haveOf(data, ym, d, k);
+        if (m > 0) (missing[d] = missing[d] || []).push(`${PERIODS[k]}: ${m} eksik`);
       }
     }
     for (const p of data.nurses) {
@@ -161,6 +173,6 @@
     return { missing, issues, hours };
   }
 
-  const api = { LEAVE, TRAVEL, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
+  const api = { LEAVE, TRAVEL, PERIODS, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);
