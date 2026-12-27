@@ -58,8 +58,13 @@
   }
 
   // d gününden önce kesintisiz çalışılan gün sayısı
-  // shortcut: önceki ayın son günleri hesaba katılmıyor; ay geçişlerinde kural gerekirse eklenir.
-  function streak(cells, d, sh) { let c = 0; while (d - 1 - c >= 1 && sh[cells[d - 1 - c]]) c++; return c; }
+  function streak(cells, d, sh) { let c = 0; while (sh[cells[d - 1 - c]]) c++; return c; }
+  // Kişinin ay hücrelerine komşu ayların bitişik günlerini ekler (0, -1… ve ay sonu + 1…), kurallar ay geçişinde de işlesin
+  function withEdges(data, p, ym, cells) {
+    const n = daysIn(ym), out = { ...cells };
+    for (let k = 1; k <= Math.max(1, data.rules.maxConsecutive); k++) { out[1 - k] = cell(data, p, ym, 1 - k); out[n + k] = cell(data, p, ym, n + k); }
+    return out;
+  }
 
   // d günündeki vardiya komşu günlerle birlikte kurallara uyuyor mu
   function fits(cells, d, sh, rules) {
@@ -96,7 +101,7 @@
         const ids = usable[d].filter(id => !(p.noShifts || []).includes(id));
         if (!cells[d] && !dayOff(p, ym, d) && ids.length) days.push({ d, ids });
       }
-      return { p, cells, days, hours: 0, target, max: target + rules.maxExtra };
+      return { p, cells: withEdges(data, p, ym, cells), days, hours: 0, target, max: target + rules.maxExtra };
     }).filter(q => q.days.length);
     const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
     for (const p of data.nurses) for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
@@ -142,7 +147,7 @@
       const delta = ok ? cost(ds, qs) - before : Infinity;
       if (delta > 0 && rnd() >= Math.exp(-delta / T)) undo.reverse().forEach(c => put(...c));
     }
-    for (const q of people) out[q.p.id] = q.cells;
+    for (const q of people) for (let d = 1; d <= n; d++) if (q.cells[d]) out[q.p.id][d] = q.cells[d];
     return { out, score: cost(Object.keys(usable), people) };
   }
 
@@ -157,7 +162,7 @@
       }
     }
     for (const p of data.nurses) {
-      const c = s[p.id] || {}; hours[p.id] = 0;
+      const c = withEdges(data, p, ym, s[p.id]); hours[p.id] = 0;
       for (let d = 1; d <= n; d++) {
         if (offRun(data, p, ym, d) > data.rules.maxOff) issues[p.id + '-' + d] = `Art arda ${data.rules.maxOff} günden fazla çalışmama isteği`;
         if (c[d] === TRAVEL && !travelOk(data, p, ym, d)) issues[p.id + '-' + d] = `Yol izni, iznin hemen öncesindeki en fazla ${data.rules.maxTravel} gün olabilir`;

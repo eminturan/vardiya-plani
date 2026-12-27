@@ -24,6 +24,7 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 - Herkes aylık hedef saatine (varsayılan 208) ulaşır, boş vardiyaların dolması için gerekirse en fazla 8 saat aşar (ayarlanabilir). Hedefe ulaşmak için bazı günlere ihtiyaçtan fazla kişi yazılabilir.
 - Her dağıtım rastgele farklı çıkar; kurallar korunur, eksikler aya yayılır.
 - Günlük ihtiyaç gündüz ve gece kişi sayısıdır (varsayılan 5 + 5): 8 saat gündüze, 16 saat geceye, 24 saat ikisine de sayılır.
+- Dinlenme ve art arda çalışma kuralları ay geçişinde de işler; bunun için ayları sırayla dağıtın.
 - Karşılanamayan günler ve kural ihlalleri kırmızıyla gösterilir.
 
 Not: Planı herkes linkten görebilir; değiştirip kaydetmek için token gerekir. Token yalnızca o tarayıcıda saklanır.

@@ -51,6 +51,17 @@ for (const ym of ['2027-01', '2027-02', '2027-03']) {
 }
 assert.notDeepStrictEqual(S.generate(ekip, '2027-01'), S.generate(ekip, '2027-01'), 'her dağıtım farklı olmalı');
 
+// Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
+for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
+for (const ym of ['2027-01', '2027-02', '2027-03']) {
+  assert.deepStrictEqual(S.check(ekip, ym).issues, {}, ym + ' ay geçişinde ihlal olmamalı');
+  for (const c of Object.values(ekip.schedules[ym])) for (const d in c) assert(+d >= 1 && +d <= S.daysIn(ym), 'komşu ayın günü bu aya yazılmamalı');
+}
+const gecis = (ocak, subat) => S.check({ ...ekip, schedules: { '2027-01': { k0: ocak }, '2027-02': { k0: subat } } }, '2027-02').issues;
+assert.deepStrictEqual(Object.keys(gecis({ 31: 'N' }, { 1: 'N' })), ['k0-1'], '31 Ocak nöbetinden sonra 1 Şubat dinlenme');
+const art = { ...ekip, nurses: [{ id: 'k0', target: 0 }], schedules: { '2027-01': { k0: { 28: 'T', 29: 'T', 30: 'T', 31: 'T' } }, '2027-02': { k0: { 1: 'T', 2: 'T' } } } };
+assert.deepStrictEqual(Object.keys(S.check(art, '2027-02').issues), ['k0-2'], 'art arda gün önceki aydan sayılmalı');
+
 // 24 saat iki döneme de, 16 yalnız geceye sayılır
 ekip.schedules['2027-04'] = { k0: { 1: 'N' }, k13: { 1: 'G' }, k14: { 1: 'T' }, k15: { 1: 'T' } };
 assert.deepStrictEqual([S.haveOf(ekip, '2027-04', 1, 'day'), S.haveOf(ekip, '2027-04', 1, 'night')], [3, 2]);
