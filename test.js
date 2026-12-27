@@ -92,6 +92,24 @@ for (let i = 0; i < 5; i++) {
   assert.deepStrictEqual(S.check(kd, '2027-01').issues, {});
 }
 
+// İki vardiya arasında en fazla 4 gün boşluk; izin günleri boşluk sayılmaz, ay geçişinde de işler
+const bos = (c, onceki) => Object.keys(S.check({ ...esnek, nurses: [{ id: 'k0', target: 0 }], rules: { ...esnek.rules, maxGap: 4 },
+  schedules: { '2027-01': { k0: onceki || {} }, '2027-02': { k0: c } } }, '2027-02').issues);
+const dolu = { 5: 'T', 10: 'T', 15: 'T', 20: 'T', 25: 'T' };
+assert.deepStrictEqual(bos(dolu), [], '4 gün boşluk serbest');
+assert.deepStrictEqual(bos({ ...dolu, 15: undefined, 16: 'T' }), ['k0-15'], '5. boş gün uyarı vermeli');
+assert.deepStrictEqual(bos({ ...dolu, 10: undefined, 8: 'IZ', 9: 'IZ', 10: 'IZ' }), [], 'izin boşluk sayılmaz');
+assert.deepStrictEqual(bos(dolu, { 30: 'T' }), ['k0-4'], 'önceki ayın son boş günleri de sayılmalı');
+assert.deepStrictEqual(bos({}), [], 'dağıtılmamış ay uyarı vermez');
+const ara = { ...esnek, rules: { ...esnek.rules, maxGap: 4 }, schedules: { '2027-01': { k1: { 11: 'IZ', 12: 'IZ', 13: 'IZ', 14: 'IZ', 15: 'IZ' } } },
+  nurses: esnek.nurses.map((p, i) => i === 0 ? { ...p, offDays: { '2027-01': [13, 14, 15, 16] } } : p) };
+for (const ym of ['2027-01', '2027-02', '2027-01']) {                                     // son tur: Şubat hazırken Ocak yeniden dağıtılır
+  ara.schedules[ym] = S.generate(ara, ym);
+  const r = S.check(ara, ym);
+  assert.deepStrictEqual([r.missing, r.excess, r.issues], [{}, {}, {}], ym + ' boşluk kuralıyla da eksiksiz olmalı');
+}
+assert.deepStrictEqual(S.check(ara, '2027-02').issues, {}, 'yeniden dağıtılan Ocak, Şubat ile arayı açmamalı');
+
 // Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
 for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
 for (const ym of ['2027-01', '2027-02', '2027-03']) {

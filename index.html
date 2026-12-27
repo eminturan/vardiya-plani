@@ -178,6 +178,7 @@
         <label><span><b>Hedefin üstüne çıkma</b><small>Vardiyaların dolması için kişi aylık hedefini en fazla bu kadar aşabilir (208 + 8 = 216).</small></span><span class="val"><input type="number" min="0" id="maxExtra"> saat</span></label>
         <label><span><b>Nöbet sonrası dinlenme</b><small>Bu saat ve üzeri çalışan kişiye ertesi gün vardiya yazılmaz.</small></span><span class="val"><input type="number" min="1" id="restAfter"> saat</span></label>
         <label><span><b>Art arda çalışma</b><small>Bir kişi üst üste en fazla bu kadar gün çalışır.</small></span><span class="val"><input type="number" min="1" id="maxCons"> gün</span></label>
+        <label><span><b>Vardiyalar arası boşluk</b><small>Bir kişi iki vardiya arasında en fazla bu kadar gün boş kalır; izin günleri sayılmaz.</small></span><span class="val"><input type="number" min="1" id="maxGap"> gün</span></label>
         <label><span><b>Art arda istenmeyen gün</b><small>Üst üste en fazla bu kadar gün “çalışmak istemiyor” girilebilir, hafta sonu dahil.</small></span><span class="val"><input type="number" min="1" id="maxOff"> gün</span></label>
         <label><span><b>Yol izni</b><small>İznin hemen öncesinde en fazla bu kadar gün boş bırakılabilir.</small></span><span class="val"><input type="number" min="1" id="maxTravel"> gün</span></label>
       </div>
@@ -209,7 +210,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=8"></script>
+<script src="scheduler.js?v=9"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -220,7 +221,7 @@ const DEFAULT = {
     { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', day: true,  night: true },
   ],
   need: { day: { weekday: 5, weekend: 5 }, night: { weekday: 5, weekend: 5 } },
-  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8 },
+  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 4 },
   schedules: {},
 };
 // Eski kayıtlarda bulunmayan ayarları tamamlar
@@ -478,7 +479,7 @@ function renderSettings() {
       <td><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(s.name)} sil">🗑</button></td></tr>`).join('') + '</table>';
   document.querySelectorAll('[data-need]').forEach(e => { const [k, w] = e.dataset.need.split('.'); e.value = data.need[k][w]; });
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
-  $('#maxExtra').value = data.rules.maxExtra; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
+  $('#maxExtra').value = data.rules.maxExtra; $('#maxGap').value = data.rules.maxGap; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
   const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').textContent = g.branch; $('#ghToken').value = g.token;
 }
 $('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
@@ -496,6 +497,7 @@ $('#restAfter').onchange = e => { data.rules.restAfter = +e.target.value || 24; 
 $('#maxCons').onchange = e => { data.rules.maxConsecutive = +e.target.value || 5; changed(); };
 $('#maxExtra').onchange = e => { data.rules.maxExtra = Math.max(0, +e.target.value || 0); changed(); };
 $('#maxOff').onchange = e => { data.rules.maxOff = +e.target.value || 4; changed(); };
+$('#maxGap').onchange = e => { data.rules.maxGap = +e.target.value || 4; changed(); };
 $('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
 $('#ghSaveCfg').onclick = () => {
   localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), token: $('#ghToken').value.trim() }));

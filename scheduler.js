@@ -79,6 +79,14 @@
     return out;
   }
 
+  // Komşu ayın bu aya bitişik boş günleri (step -1: önceki, 1: sonraki ay); o ay kişiye dağıtılmamışsa 0
+  function edgeGap(data, p, ym, step) {
+    const sh = shiftMap(data), start = step < 0 ? 0 : daysIn(ym) + 1;
+    if (!Object.values((data.schedules[norm(ym, start).ym] || {})[p.id] || {}).some(v => sh[v])) return 0;
+    let c = 0; while (c < data.rules.maxGap && !cell(data, p, ym, start + c * step)) c++;
+    return c;
+  }
+
   // d günündeki vardiya komşu günlerle birlikte kurallara uyuyor mu
   function fits(cells, d, sh, rules) {
     const prev = sh[cells[d - 1]], next = sh[cells[d + 1]];
@@ -91,10 +99,10 @@
   // İzin ve yol izinleri korunur, diğer tüm hücreler yeniden dağıtılır.
   // Rastgele değişiklikler dener, çizelgeyi iyileştirenleri tutar (benzetimli tavlama). Sıkı kurallar hiç bozulmaz:
   // izin, istenmeyen gün/vardiya, dinlenme, art arda sınırı, hedef + maxExtra saat tavanı ve günlük kişi sayısı (ihtiyaç aynı zamanda üst sınırdır).
-  // Kalanı puanlanır: önce boş vardiyalar dolar, sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
+  // Kalanı puanlanır: önce boş vardiyalar dolar ve kimse maxGap günden uzun boş kalmaz, sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
   function generate(data, ym, rnd = Math.random) {
-    let best;                                                           // 4 bağımsız denemenin en iyisi; boş vardiya kaldıysa 8'e kadar dener
-    for (let k = 0; k < 4 || (k < 8 && best.gaps); k++) {
+    let best;                                                           // 3 bağımsız denemenin en iyisi; boş vardiya ya da uzun boşluk kaldıysa 8'e kadar dener
+    for (let k = 0; k < 3 || (k < 8 && best.gaps); k++) {
       const r = attempt(data, ym, rnd);
       if (!best || r.gaps < best.gaps || (r.gaps === best.gaps && r.score < best.score)) best = r;
     }
@@ -118,34 +126,42 @@
         const ids = usable[d].filter(id => shiftPref(p, id) !== 'no');
         if (!cells[d] && !dayOff(p, ym, d) && ids.length) days.push({ d, ids });
       }
-      return { p, cells: withEdges(data, p, ym, cells), days, soft: new Set(p.softShifts), softs: 0, hours: 0, target, max: target + rules.maxExtra };
+      const busy = new Uint8Array(n + 1);                               // 1: vardiya ya da izin var, boşluk sayılmaz
+      for (const d in cells) busy[d] = 1;
+      return { p, cells: withEdges(data, p, ym, cells), busy, lead: edgeGap(data, p, ym, -1), tail: edgeGap(data, p, ym, 1), days, soft: new Set(p.softShifts), softs: 0, hours: 0, target, max: target + rules.maxExtra };
     }).filter(q => q.days.length);
     const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
     for (const p of data.nurses) for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
     if (!people.length) return { out, gaps: 0, score: 0 };
 
     // Eksik karesel: eksikler tek güne yığılmaz, aya yayılır
-    const slot = (d, k) => { const m = need[d][k] - have[d][k]; return 20 * m * m; };
+    const slot = (d, k) => { const m = need[d][k] - have[d][k]; return 160 * m * m; };
     // Hedefin altı en pahalı ve karesel (eksik saat tek kişide toplanmasın), sonra hedefi aşmak, sonra "gerekirse" vardiyası: 24'çü 9 nöbet (216) yerine 8 nöbet + 16 (208) alır
-    const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) + 0.05 * (q.target - q.hours) ** 2 : 0.5 * (q.hours - q.target)) + 1.5 * q.softs * q.softs;
+    const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) + 0.15 * (q.target - q.hours) ** 2 : 3 * (q.hours - q.target)) + 4 * q.softs * q.softs;
+    const maxGap = rules.maxGap || Infinity;
+    const idle = q => {                                                 // sınırı aşan boş gün sayısı
+      let c = 0, run = q.lead;
+      for (let d = 1; d <= n; d++) if (q.busy[d]) run = 0; else if (++run > maxGap) c++;
+      return run ? c + Math.max(0, Math.min(q.tail, run + q.tail - maxGap)) : c;
+    };
     const pick = a => a[Math.floor(rnd() * a.length)];
     const put = (q, d, id) => {
       const cur = q.cells[d];
-      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; q.softs -= q.soft.has(cur); delete q.cells[d]; }
-      if (id) { q.cells[d] = id; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; q.softs += q.soft.has(id); }
+      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; q.softs -= q.soft.has(cur); delete q.cells[d]; q.busy[d] = 0; }
+      if (id) { q.cells[d] = id; q.busy[d] = 1; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; q.softs += q.soft.has(id); }
     };
     const cost = (touched, qs) => {
       let c = 0;
       for (const d of touched) for (const k of ks) c += slot(d, k);
-      for (const q of qs) c += person(q);
+      for (const q of qs) c += person(q) + 160 * idle(q);
       return c;
     };
     const at = {};                                                      // gün → o gün çalışabilecekler
     for (const q of people) for (const a of q.days) (at[a.d] = at[a.d] || []).push([q, a]);
     const same = (ch, d) => ks.every(k => ch.reduce((t, [x, , id]) => t + !!(sh[id] || {})[k] - !!(sh[x.cells[d]] || {})[k], 0) === 0);
-    const STEPS = 400000;
+    const STEPS = 800000;
     for (let i = 0; i < STEPS; i++) {
-      const T = 40 * Math.pow(0.005, i / STEPS);
+      const T = 160 * Math.pow(0.005, i / STEPS);
       const q = pick(people), a = pick(q.days), cur = q.cells[a.d];
       let ch, qs = [q], ds = [a.d];                                     // ch: [kişi, gün, yeni vardiya] listesi
       const kind = rnd();
@@ -181,6 +197,7 @@
     }
     for (const q of people) for (let d = 1; d <= n; d++) if (sh[q.cells[d]]) out[q.p.id][d] = q.cells[d];
     let gaps = 0; for (let d = 1; d <= n; d++) for (const k of ks) gaps += need[d][k] - have[d][k];
+    for (const q of people) gaps += idle(q);
     return { out, gaps, score: cost(Object.keys(usable), people) };
   }
 
@@ -197,6 +214,10 @@
     }
     for (const p of data.nurses) {
       const c = withEdges(data, p, ym, s[p.id]); hours[p.id] = 0;
+      if (Object.values(s[p.id] || {}).some(v => sh[v])) {              // dağıtılmamış ayda boşluk aranmaz
+        let run = edgeGap(data, p, ym, -1);
+        for (let d = 1; d <= n; d++) if (cell(data, p, ym, d)) run = 0; else if (++run > data.rules.maxGap) issues[p.id + '-' + d] = `Vardiyalar arasında ${data.rules.maxGap} günden fazla boşluk`;
+      }
       for (let d = 1; d <= n; d++) {
         if (offRun(data, p, ym, d) > data.rules.maxOff) issues[p.id + '-' + d] = `Art arda ${data.rules.maxOff} günden fazla çalışmama isteği`;
         if (c[d] === TRAVEL && !travelOk(data, p, ym, d)) issues[p.id + '-' + d] = `Yol izni, iznin hemen öncesindeki en fazla ${data.rules.maxTravel} gün olabilir`;
