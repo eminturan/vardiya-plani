@@ -11,9 +11,12 @@
     return { ym: t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'), d: t.getDate() };
   }
   function stored(data, p, ym, d) { const t = norm(ym, d); return ((data.schedules[t.ym] || {})[p.id] || {})[t.d]; }
-  // İki izin gününün arasında kalan hafta sonu (ör. cuma ve pazartesi izinli) kendiliğinden izin sayılır
+  // Kendiliğinden izin sayılan hafta sonu: iki izin gününün arasında kalan (ör. cuma ve pazartesi izinli)
+  // ya da leaveWeekends açıksa pazartesi–cuma izinli haftanın iki yanındaki
   function leaveBridge(data, p, ym, d) {
     if (!isWeekend(ym, d)) return false;
+    const sat = isWeekend(ym, d + 1) ? d : d - 1, week = mon => [0, 1, 2, 3, 4].every(k => stored(data, p, ym, mon + k) === LEAVE);
+    if (data.rules.leaveWeekends && (week(sat - 5) || week(sat + 2))) return true;
     return [-1, 1].every(step => {
       let x = d + step;
       while (isWeekend(ym, x) && stored(data, p, ym, x) !== LEAVE) x += step;
@@ -70,6 +73,29 @@
   // Kişinin bir vardiya türüyle ilişkisi: 'yes' çalışır, 'soft' yalnız gerekirse yazılır, 'no' yazılmaz
   function shiftPref(p, id) { return (p.noShifts || []).includes(id) ? 'no' : (p.softShifts || []).includes(id) ? 'soft' : 'yes'; }
 
+  // İzne nöbetle çıkış ve nöbetle dönüş (nöbet: geceyi de tutan 16/24). Bu ayın günleri:
+  // must: nöbet yazılması gereken, blocked: izne çıkmadan önce boş kalması gereken (leaveExit gün)
+  function leaveShifts(data, p, ym) {
+    const n = daysIn(ym), { leaveExit, leaveReturn } = data.rules, must = new Set(), blocked = new Set();
+    const nights = data.shifts.some(s => s.active !== false && s.night && shiftPref(p, s.id) !== 'no');
+    const L = d => cell(data, p, ym, d) === LEAVE;
+    const free = d => cell(data, p, ym, d) !== TRAVEL && !dayOff(p, ym, d) && needOf(data, ym, d, 'night') > 0;
+    const seek = (d, step) => { for (let k = 0; k < 7 && !L(d); k++, d += step) if (free(d)) return d; };  // o gün uygun değilse en yakın uygun gün
+    for (let a = -45; nights && a <= n + 14; a++) {
+      if (!L(a)) continue;
+      let b = a; while (L(b + 1)) b++;                                  // a–b: kesintisiz izin
+      let first = a; while (first <= b && isWeekend(ym, first)) first++; // izin hafta içi başlar; baştaki hafta sonu boş günlere sayılır
+      if (first <= b) {
+        const out = leaveExit > 0 ? seek(first - leaveExit - 1, -1) : undefined, back = leaveReturn ? seek(b + 1, 1) : undefined;
+        if (out !== undefined) { must.add(out); for (let d = out + 1; d < first; d++) blocked.add(d); }
+        if (back !== undefined) must.add(back);
+      }
+      a = b;
+    }
+    const inMonth = set => [...set].filter(d => d >= 1 && d <= n).sort((x, y) => x - y);
+    return { must: inMonth(must), blocked: inMonth(blocked) };
+  }
+
   // d gününden önce kesintisiz çalışılan gün sayısı
   function streak(cells, d, sh) { let c = 0; while (sh[cells[d - 1 - c]]) c++; return c; }
   // Kişinin ay hücrelerine komşu ayların bitişik günlerini ekler (0, -1… ve ay sonu + 1…), kurallar ay geçişinde de işlesin
@@ -98,8 +124,8 @@
 
   // İzin ve yol izinleri korunur, diğer tüm hücreler yeniden dağıtılır.
   // Rastgele değişiklikler dener, çizelgeyi iyileştirenleri tutar (benzetimli tavlama). Sıkı kurallar hiç bozulmaz:
-  // izin, istenmeyen gün/vardiya, dinlenme, art arda sınırı, hedef + maxExtra saat tavanı ve günlük kişi sayısı (ihtiyaç aynı zamanda üst sınırdır).
-  // Kalanı puanlanır: önce boş vardiyalar dolar ve kimse maxGap günden uzun boş kalmaz, sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
+  // izin, izne çıkış boşluğu, istenmeyen gün/vardiya, dinlenme, art arda sınırı, hedef + maxExtra saat tavanı ve günlük kişi sayısı (ihtiyaç aynı zamanda üst sınırdır).
+  // Kalanı puanlanır: önce boş vardiyalar ve izin çıkış/dönüş nöbetleri dolar, kimse maxGap günden uzun boş kalmaz; sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
   function generate(data, ym, rnd = Math.random) {
     let best;                                                           // 3 bağımsız denemenin en iyisi; boş vardiya ya da uzun boşluk kaldıysa 8'e kadar dener
     for (let k = 0; k < 3 || (k < 8 && best.gaps); k++) {
@@ -118,17 +144,17 @@
       usable[d] = data.shifts.filter(s => s.active !== false && covers[s.id].some(k => need[d][k] > 0)).map(s => s.id);
     }
     const people = data.nurses.map(p => {
-      const cells = {}, target = +p.target || 0;
+      const cells = {}, target = +p.target || 0, { must, blocked } = leaveShifts(data, p, ym);
       for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) cells[d] = v;
       const days = [];
       for (let d = 1; d <= n; d++) if (!cells[d] && leaveBridge(data, p, ym, d)) cells[d] = LEAVE;
       for (let d = 1; d <= n; d++) {
-        const ids = usable[d].filter(id => shiftPref(p, id) !== 'no');
-        if (!cells[d] && !dayOff(p, ym, d) && ids.length) days.push({ d, ids });
+        const ids = usable[d].filter(id => shiftPref(p, id) !== 'no' && (sh[id].night || !must.includes(d)));
+        if (!cells[d] && !dayOff(p, ym, d) && !blocked.includes(d) && ids.length) days.push({ d, ids });
       }
       const busy = new Uint8Array(n + 1);                               // 1: vardiya ya da izin var, boşluk sayılmaz
       for (const d in cells) busy[d] = 1;
-      return { p, cells: withEdges(data, p, ym, cells), busy, lead: edgeGap(data, p, ym, -1), tail: edgeGap(data, p, ym, 1), days, soft: new Set(p.softShifts), softs: 0, hours: 0, target, max: target + rules.maxExtra };
+      return { p, cells: withEdges(data, p, ym, cells), busy, lead: edgeGap(data, p, ym, -1), tail: edgeGap(data, p, ym, 1), must, days, soft: new Set(p.softShifts), softs: 0, hours: 0, target, max: target + rules.maxExtra };
     }).filter(q => q.days.length);
     const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
     for (const p of data.nurses) for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
@@ -139,8 +165,9 @@
     // Hedefin altı en pahalı ve karesel (eksik saat tek kişide toplanmasın), sonra hedefi aşmak, sonra "gerekirse" vardiyası: 24'çü 9 nöbet (216) yerine 8 nöbet + 16 (208) alır
     const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) + 0.15 * (q.target - q.hours) ** 2 : 3 * (q.hours - q.target)) + 4 * q.softs * q.softs;
     const maxGap = rules.maxGap || Infinity;
-    const idle = q => {                                                 // sınırı aşan boş gün sayısı
+    const idle = q => {                                                 // sınırı aşan boş gün + yazılmamış izin nöbeti sayısı
       let c = 0, run = q.lead;
+      for (const d of q.must) if (!q.busy[d]) c++;
       for (let d = 1; d <= n; d++) if (q.busy[d]) run = 0; else if (++run > maxGap) c++;
       return run ? c + Math.max(0, Math.min(q.tail, run + q.tail - maxGap)) : c;
     };
@@ -232,16 +259,25 @@
         if (!sh[c[d]]) continue;
         hours[p.id] += sh[c[d]].hours;
         const prev = sh[c[d - 1]];
-        if (leaveBridge(data, p, ym, d)) issues[p.id + '-' + d] = 'İki izin arasındaki hafta sonu, izinli sayılır';
+        if (leaveBridge(data, p, ym, d)) issues[p.id + '-' + d] = 'İzne bağlı hafta sonu, izinli sayılır';
         else if (dayOff(p, ym, d)) issues[p.id + '-' + d] = 'Bu gün çalışmak istemiyor';
         else if (shiftPref(p, c[d]) === 'no') issues[p.id + '-' + d] = `${sh[c[d]].name} vardiyasında çalışmıyor`;
         else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `${prev.hours} saatlik vardiya sonrası dinlenme yok`;
         else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `${data.rules.maxConsecutive} günden fazla art arda çalışma`;
       }
     }
+    for (const p of data.nurses) {
+      const c = s[p.id] || {}; if (!Object.values(c).some(v => sh[v])) continue;
+      const { must, blocked } = leaveShifts(data, p, ym);
+      for (let d = 1; d <= n; d++) {
+        const k = p.id + '-' + d;
+        if (must.includes(d) && !(sh[c[d]] || {}).night) issues[k] = issues[k] || 'İzne nöbetle çıkmalı, izinden nöbetle dönmeli: bu gün 16 ya da 24 olmalı';
+        else if (blocked.includes(d) && sh[c[d]]) issues[k] = issues[k] || `İzinden önceki ${data.rules.leaveExit} gün boş olmalı`;
+      }
+    }
     return { missing, excess, issues, hours };
   }
 
-  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
+  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, leaveShifts, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);

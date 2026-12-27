@@ -110,6 +110,36 @@ for (const ym of ['2027-01', '2027-02', '2027-01']) {                           
 }
 assert.deepStrictEqual(S.check(ara, '2027-02').issues, {}, 'yeniden dağıtılan Ocak, Şubat ile arayı açmamalı');
 
+// İzin kuralları (Ocak 2027: 1 cuma, 4/11/18/25 pazartesi)
+const aralik = (a, b, v = 'IZ') => Object.fromEntries(Array.from({ length: b - a + 1 }, (_, i) => [a + i, v]));
+const izinli = (rules, schedules, ek = {}) => ({ ...esnek, rules: { ...esnek.rules, maxGap: 4, ...rules }, schedules, nurses: [{ ...esnek.nurses[0], ...ek }] });
+const otoIzin = (rules, c, ym = '2027-01') => { const d = izinli(rules, c); return Array.from({ length: S.daysIn(ym) }, (_, i) => i + 1).filter(g => S.leaveBridge(d, d.nurses[0], ym, g)); };
+// 1) Pazartesi–cuma izinliyse iki yandaki hafta sonları da izin; ayar kapalıysa değil
+assert.deepStrictEqual(otoIzin({ leaveWeekends: true }, { '2027-01': { k0: aralik(18, 22) } }), [16, 17, 23, 24]);
+assert.deepStrictEqual(otoIzin({ leaveWeekends: false }, { '2027-01': { k0: aralik(18, 22) } }), []);
+assert.deepStrictEqual(otoIzin({ leaveWeekends: true }, { '2027-01': { k0: aralik(18, 21) } }), [], 'eksik hafta hafta sonunu kapatmaz');
+assert.deepStrictEqual(otoIzin({ leaveWeekends: true }, { '2027-02': { k0: aralik(1, 5) } }), [30, 31], 'ay geçişinde de');
+// 2) İzinden önce 3 gün boş, ondan önceki gün nöbet  3) dönüşte ilk gün nöbet
+const kural = { leaveWeekends: true, leaveExit: 3, leaveReturn: true };
+const plan = (d, ym = '2027-01') => S.leaveShifts(d, d.nurses[0], ym);
+assert.deepStrictEqual(plan(izinli(kural, { '2027-01': { k0: aralik(18, 22) } })), { must: [14, 25], blocked: [15, 16, 17] }, 'pazartesi izni: perşembe nöbet');
+assert.deepStrictEqual(plan(izinli({}, { '2027-01': { k0: aralik(18, 22) } })), { must: [], blocked: [] }, 'ayar kapalıysa kural yok');
+assert.deepStrictEqual(plan(izinli(kural, { '2027-01': { k0: aralik(18, 22) } }, { offDays: { '2027-01': [14, 25] } })), { must: [13, 26], blocked: [14, 15, 16, 17] }, 'istenmeyen günse bir önceki / sonraki uygun gün');
+assert.deepStrictEqual(plan(izinli(kural, { '2027-01': { k0: aralik(4, 8) } })), { must: [11], blocked: [1, 2, 3] }, 'çıkış nöbeti önceki ayda kalır');
+assert.deepStrictEqual(plan(izinli(kural, { '2027-01': { k0: aralik(4, 8) } }), '2026-12'), { must: [31], blocked: [] });
+assert.deepStrictEqual(plan(izinli(kural, { '2027-01': { k0: aralik(25, 29) } }), '2027-02'), { must: [1], blocked: [] }, 'dönüş nöbeti sonraki aya geçer');
+assert.deepStrictEqual(plan(izinli(kural, { '2027-01': { k0: aralik(18, 22) } }, { softShifts: [], noShifts: ['G', 'N'] })), { must: [], blocked: [] }, 'nöbet tutmayana uygulanmaz');
+const izinUyari = c => S.check(izinli({ ...kural, maxGap: undefined }, { '2027-01': { k0: { ...aralik(18, 22), ...c } } }), '2027-01').issues;
+assert.deepStrictEqual(izinUyari({ 14: 'N', 25: 'G' }), {}, '24 ile çıkıp 16 ile dönmek uygun');
+assert.deepStrictEqual(Object.keys(izinUyari({ 14: 'T', 15: 'T', 26: 'N' })), ['k0-14', 'k0-15', 'k0-25']);
+assert.deepStrictEqual(izinUyari({}), {}, 'dağıtılmamış ay uyarı vermez');
+const izinEkip = { ...esnek, rules: { ...esnek.rules, maxGap: 4, ...kural }, schedules: { '2027-01': { k0: aralik(18, 22), k1: aralik(25, 29), k14: aralik(4, 15), k15: aralik(11, 13) } } };
+for (const ym of ['2027-01', '2027-02']) {
+  izinEkip.schedules[ym] = S.generate(izinEkip, ym);
+  const r = S.check(izinEkip, ym);
+  assert.deepStrictEqual([r.missing, r.excess, r.issues], [{}, {}, {}], ym + ' izin kurallarıyla da eksiksiz olmalı');
+}
+
 // Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
 for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
 for (const ym of ['2027-01', '2027-02', '2027-03']) {

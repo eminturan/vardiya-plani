@@ -49,6 +49,7 @@
   .rules b, .rules small { display: block; }
   .rules b { font-weight: 600; }
   .rules small { font-size: 13px; color: var(--mute); }
+  .rules input[type=checkbox] { width: 20px; height: 20px; }
   .rules .val { flex: none; width: 124px; color: var(--mute); }
   .empty { text-align: center; padding: 40px; color: var(--mute); }
 
@@ -181,6 +182,9 @@
         <label><span><b>Vardiyalar arası boşluk</b><small>Bir kişi iki vardiya arasında en fazla bu kadar gün boş kalır; izin günleri sayılmaz.</small></span><span class="val"><input type="number" min="1" id="maxGap"> gün</span></label>
         <label><span><b>Art arda istenmeyen gün</b><small>Üst üste en fazla bu kadar gün “çalışmak istemiyor” girilebilir, hafta sonu dahil.</small></span><span class="val"><input type="number" min="1" id="maxOff"> gün</span></label>
         <label><span><b>Yol izni</b><small>İznin hemen öncesinde en fazla bu kadar gün boş bırakılabilir.</small></span><span class="val"><input type="number" min="1" id="maxTravel"> gün</span></label>
+        <label><span><b>İzinli haftanın hafta sonları</b><small>Pazartesi–cuma izinli kişinin iki yanındaki hafta sonları da otomatik izin olur. Kapalıysa elle girilir.</small></span><span class="val"><input type="checkbox" id="leaveWeekends"></span></label>
+        <label><span><b>İzne nöbetle çıkış</b><small>İzinden önce bu kadar gün boş kalır, ondan önceki gün 16 ya da 24 yazılır (pazartesi izne çıkan perşembe nöbette). 0 yazılırsa uygulanmaz.</small></span><span class="val"><input type="number" min="0" id="leaveExit"> gün</span></label>
+        <label><span><b>İzinden nöbetle dönüş</b><small>İzinden sonraki ilk gün 16 ya da 24 yazılır.</small></span><span class="val"><input type="checkbox" id="leaveReturn"></span></label>
       </div>
     </div>
     <div class="card">
@@ -210,7 +214,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=10"></script>
+<script src="scheduler.js?v=11"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -221,7 +225,7 @@ const DEFAULT = {
     { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', day: true,  night: true },
   ],
   need: { day: { weekday: 5, weekend: 5 }, night: { weekday: 5, weekend: 5 } },
-  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 4 },
+  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 4, leaveWeekends: true, leaveExit: 3, leaveReturn: true },
   schedules: {},
 };
 // Eski kayıtlarda bulunmayan ayarları tamamlar
@@ -323,7 +327,7 @@ function renderPlan() {
     h += days.map(d => {
       const v = Scheduler.cell(data, p, ym, d), auto = !c[d] && v === LEAVE;
       const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d);
-      return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İki izin arasındaki hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : ''))}">${off ? '–' : cellHtml(v)}</td>`;
+      return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İzne bağlı hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : ''))}">${off ? '–' : cellHtml(v)}</td>`;
     }).join('');
     const hr = chk.hours[p.id], t = +p.target || 0;
     h += `<td class="tot ${t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''}">${hr} / ${t}</td></tr>`;
@@ -480,6 +484,7 @@ function renderSettings() {
   document.querySelectorAll('[data-need]').forEach(e => { const [k, w] = e.dataset.need.split('.'); e.value = data.need[k][w]; });
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
   $('#maxExtra').value = data.rules.maxExtra; $('#maxGap').value = data.rules.maxGap; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
+  $('#leaveExit').value = data.rules.leaveExit; for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).checked = data.rules[k];
   const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').textContent = g.branch; $('#ghToken').value = g.token;
 }
 $('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
@@ -499,6 +504,8 @@ $('#maxExtra').onchange = e => { data.rules.maxExtra = Math.max(0, +e.target.val
 $('#maxOff').onchange = e => { data.rules.maxOff = +e.target.value || 4; changed(); };
 $('#maxGap').onchange = e => { data.rules.maxGap = +e.target.value || 4; changed(); };
 $('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
+$('#leaveExit').onchange = e => { data.rules.leaveExit = Math.max(0, +e.target.value || 0); changed(); };
+for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).onchange = e => { data.rules[k] = e.target.checked; changed(); };
 $('#ghSaveCfg').onclick = () => {
   localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), token: $('#ghToken').value.trim() }));
   toast('GitHub ayarları bu tarayıcıya kaydedildi');
