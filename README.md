@@ -13,12 +13,13 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 ## Kullanım
 1. **Ekip**: hemşireleri ve aylık hedef saatlerini ekleyin.
 2. **Ayarlar**: vardiya türlerini (varsayılan 8/16/24 saat) ve her gün kaç kişi gerektiğini ayarlayın.
-3. **Çizelge**: ayı seçin → günlere tıklayıp **İzin**, **Yol izni** veya **Çalışmak istemiyor** seçin (hafta sonları **Ekip**'ten de gün gün kapatılabilir) → **Otomatik Dağıt** → gerekirse hücreye tıklayıp elle düzeltin → **Kaydet**. **Vardiyaları temizle** yalnız vardiyaları, **Hepsini temizle** izinleri ve istenmeyen günleri de siler.
+3. **Çizelge**: ayı seçin → günlere tıklayıp **İzin**, **Yol izni** veya **Çalışmak istemiyor** seçin (hafta sonları **Ekip**'ten de gün gün kapatılabilir) → **Otomatik Dağıt** → gerekirse hücreye tıklayıp elle düzeltin → **Kaydet**. **Vardiyaları temizle** yalnız vardiyaları (elle yazılanlar dahil), **Hepsini temizle** izinleri ve istenmeyen günleri de siler.
 
 Telefonda sekmeler ekranın altındadır; temizleme, Excel ve yazdırma **⋯** düğmesindedir. Çizelge'de isme dokununca o kişinin aylık takvimi açılır, oradan da giriş yapılabilir.
 
 ## Dağıtım kuralları
 - İzinli günlere vardiya yazılmaz; yeniden dağıtımda izinler korunur.
+- Elle yazılan vardiyalar (çizelgede koyu çerçeveli) yeniden dağıtımda yerinde kalır, kalan günler onlara göre dolar. **Boş bırak** serbest bırakır; dağıtılmış bir vardiyayı korumak için aynı vardiya yeniden seçilir.
 - İki izin gününün arasında kalan hafta sonu (ör. cuma ve pazartesi izinli) kendiliğinden izin sayılır.
 - Pazartesi–cuma izinli kişinin iki yanındaki hafta sonları da otomatik izin olur (ayardan kapatılabilir).
 - İzne nöbetle çıkılır: izinden önce 3 gün boş kalır, ondan önceki gün 16 ya da 24 yazılır (gün sayısı ayarlanabilir, 0 kapatır).

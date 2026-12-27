@@ -94,6 +94,7 @@
   .pref.no { background: #fff; border-color: var(--line); color: #94a3b8; }
   .wk.all { background: #fff; border-color: var(--line); color: var(--ink); font-weight: 500; margin-right: 6px; }
   .wk[aria-pressed=false] { background: #fff; border-color: var(--line); color: #94a3b8; text-decoration: line-through; }
+  @media screen { .fix .chip { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--ink); } }  /* elle yazılan */
   td.cell.issue { box-shadow: inset 0 0 0 2px var(--bad); }
   .leave, table.grid td.leave, table.cal td.leave { background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f8fafc 4px, #f8fafc 8px); color: var(--mute); font-weight: 700; }
   td.tot { position: sticky; right: 0; background: var(--card); min-width: 90px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
@@ -112,6 +113,7 @@
   #pop .sa { margin-left: auto; color: var(--mute); }
   #pop .chip { flex: none; }
   #pop .why { font-size: 12px; color: var(--bad); padding: 0 8px 6px; max-width: 260px; }
+  #pop .why.info { color: var(--mute); }
   #pop .ttl { font-size: 12px; color: var(--mute); padding: 4px 8px 6px; }
   #pop button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 7px 8px; border-radius: 6px; cursor: pointer; font: inherit; text-align: left; }
   #pop button:hover, #pop button:focus { background: var(--we); outline: none; }
@@ -242,7 +244,7 @@
         <button class="btn pri" id="autoBtn">✨ Otomatik Dağıt</button>
         <button class="btn" id="moreBtn" aria-label="Diğer işlemler" aria-expanded="false" aria-controls="more">⋯</button>
         <div id="more">
-        <button class="btn" id="clearShiftsBtn" title="İzinler, yol izinleri ve istenmeyen günler kalır">Vardiyaları temizle</button>
+        <button class="btn" id="clearShiftsBtn" title="Elle yazılanlar dahil bütün vardiyalar silinir; izinler, yol izinleri ve istenmeyen günler kalır">Vardiyaları temizle</button>
         <button class="btn" id="clearBtn" title="Vardiyalar, izinler ve istenmeyen günler silinir">Hepsini temizle</button>
         <button class="btn" id="csvBtn">⬇ Excel (CSV)</button>
         <button class="btn" onclick="print()">🖨 Yazdır</button>
@@ -252,9 +254,9 @@
       <div class="legend" id="legend"></div>
       <details class="hint noprint"><summary>Nasıl kullanılır?</summary>
         <ol>
-          <li><b>İzinleri girin:</b> hücreye dokunup <b>İzin</b>, <b>Yol izni</b> ya da <b>Çalışmak istemiyor</b> seçin.</li>
-          <li><b>Otomatik Dağıt</b>'a basın. Girdikleriniz korunur, kalan günlere vardiya yazılır. Sonucu beğenmezseniz yeniden basın, her seferinde farklı çıkar.</li>
-          <li><b>Düzeltin:</b> istediğiniz hücreye dokunup vardiyayı elle değiştirin.</li>
+          <li><b>İzinleri girin:</b> hücreye dokunup <b>İzin</b>, <b>Yol izni</b> ya da <b>Çalışmak istemiyor</b> seçin. Kesin olmasını istediğiniz vardiyaları da böyle elle yazabilirsiniz.</li>
+          <li><b>Otomatik Dağıt</b>'a basın. Girdikleriniz ve elle yazdığınız vardiyalar korunur, kalan günler doldurulur. Sonucu beğenmezseniz yeniden basın, her seferinde farklı çıkar.</li>
+          <li><b>Düzeltin:</b> istediğiniz hücreye dokunup vardiyayı elle değiştirin. Elle yazılan vardiya koyu çerçeveli görünür ve yeniden dağıtımda yerinde kalır. Dağıtılmış bir vardiyayı korumak için aynı vardiyayı yeniden seçin, serbest bırakmak için <b>Boş bırak</b>'ı seçin.</li>
           <li><b>Kaydet</b>'e basın. Basmazsanız değişiklikler yalnızca bu tarayıcıda kalır, başkaları göremez.</li>
         </ol>
         <p style="margin:8px 0 0"><b>İpuçları</b></p>
@@ -361,7 +363,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=14"></script>
+<script src="scheduler.js?v=15"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -469,7 +471,7 @@ let solo = '', gridPos = [0, 0], gridYm;                                // solo:
 function renderPlan() {
   $('#monthLbl').textContent = $('#printTitle').textContent = monthName();
   $('#legend').innerHTML = activeShifts().map(s => `<span>${cellHtml(s.id)} ${esc(s.name)}${s.name.includes(s.hours) ? '' : ` · ${s.hours} saat`}</span>`).join('') +
-    '<span><span class="chip leave">İZ</span> İzin</span><span><span class="chip leave">YOL</span> Yol izni</span><span><b style="color:#94a3b8">–</b> Çalışmak istemiyor</span>';
+    '<span><span class="chip leave">İZ</span> İzin</span><span><span class="chip leave">YOL</span> Yol izni</span><span><b style="color:#94a3b8">–</b> Çalışmak istemiyor</span><span class="fix noprint"><span class="chip" style="background:#64748b">8</span>&nbsp;Elle yazılan, korunur</span>';
   if (!data.nurses.length) {
     $('#gridWrap').innerHTML = `<div class="empty">Henüz ekipte kimse yok.<br><br><button class="btn pri" onclick="showTab('team')">+ Hemşire ekle</button></div>`;
     $('#warn').textContent = $('#info').textContent = ''; return;
@@ -481,11 +483,12 @@ function renderPlan() {
   const we = d => Scheduler.isWeekend(ym, d) ? 'we' : '';
   const planned = Object.values(chk.hours).some(Boolean);                // bu aya vardiya yazılmış mı; boş ayda günler kırmızı gösterilmez
   const now = new Date(), today = now.getFullYear() === y && now.getMonth() === m - 1 ? now.getDate() : 0;
+  const fixed = Object.fromEntries(data.nurses.map(p => [p.id, Scheduler.fixedDays(data, p, ym)]));
   const hrCls = p => { const hr = chk.hours[p.id], t = +p.target || 0; return !planned ? '' : t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''; };
   const cellTd = (p, d, label = '') => {
     const v = Scheduler.cell(data, p, ym, d), auto = !(s[p.id] || {})[d] && v === LEAVE;
-    const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d);
-    return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İzne bağlı hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : ''))}">${label}${off ? '–' : cellHtml(v)}</td>`;
+    const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d), fix = fixed[p.id].includes(d);
+    return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${fix ? 'fix' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İzne bağlı hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : fix ? 'Elle yazıldı, Otomatik Dağıt değiştirmez' : ''))}">${label}${off ? '–' : cellHtml(v)}</td>`;
   };
   const old = $('#gridWrap .scroll'), who = data.nurses.find(p => p.id === solo);
   if (old?.clientWidth) gridPos = [old.scrollLeft, old.scrollTop];
@@ -539,7 +542,7 @@ function renderNotes(chk, days, planned) {
   for (const p of P) for (const d of days) { const t = chk.issues[p.id + '-' + d]; if (t) ((reasons[t] = reasons[t] || {})[p.name] = reasons[t][p.name] || []).push(d); }
   if (Object.keys(reasons).length) add(1, `${Object.keys(chk.issues).length} hücre kurala uymuyor (kırmızı çerçeveli):`,
     Object.entries(reasons).map(([t, who]) => `<br>• ${esc(t)}: ${list(Object.entries(who).map(([n, ds]) => `${esc(n)} (${ds.join(', ')})`), 'kişi')}`).join(''),
-    'Hücreyi açıp değiştirin ya da yeniden dağıtın. Bilerek yaptıysanız böyle bırakabilirsiniz, kaydetmeye engel değildir.');
+    'Hücreyi açıp değiştirin ya da yeniden dağıtın (elle yazılanlar dağıtımda değişmez). Bilerek yaptıysanız böyle bırakabilirsiniz, kaydetmeye engel değildir.');
   if (off.length) add(1, `${off.length} kişide aylık 16 / 8 sayısı tutmuyor (yazılan/istenen):`, list(off.map(p => `${esc(p.name)} (${esc(chk.counts[p.id].join(', '))})`), 'kişi') + '.', `Yeniden dağıtın ya da sayıyı Ayarlar → Kurallar'dan değiştirin.`);
   if (high.length) add(1, `${high.length} kişi izin verilen saatin üstünde:`, list(high.map(p => hrs(p, +p.target + extra)), 'kişi') + '.', 'Bir vardiyasını boşaltın ya da başka birine verin.');
   if (planned && low.length) {
@@ -552,19 +555,21 @@ function renderNotes(chk, days, planned) {
 
   const bad = $('#warn').querySelectorAll('.bad').length, info = $('#info');
   const leave = sum(p => days.filter(d => Scheduler.cell(data, p, ym, d) === LEAVE).length), no = sum(p => days.filter(d => !Scheduler.cell(data, p, ym, d) && Scheduler.dayOff(p, ym, d)).length);
-  info.className = 'msg noprint ' + (bad ? 'bad' : planned ? 'good' : '');
-  info.innerHTML = (planned ? '' : `<b>${esc(monthName())} henüz dağıtılmadı.</b> ${leave || no ? `Girilen: ${leave} izin günü, ${no} istenmeyen gün. Eksik yoksa` : 'Önce izinleri ve istenmeyen günleri girin, sonra'} <b>Otomatik Dağıt</b>'a basın. `) +
-    (bad ? `⚠ ${bad} uyarı var. <button onclick="$('#warn').scrollIntoView({ behavior: 'smooth' })">Ayrıntıları göster ↓</button>`
-      : planned ? '✓ Sorun yok: her gün yeterli kişi var, kurala uymayan vardiya yok.' : '');
+  const [hand, auto] = shiftCounts(), wait = !auto && (!hand || bad);   // yalnız elle yazılmış ve eksiği olan ay: henüz dağıtılmamış
+  info.className = 'msg noprint ' + (wait ? '' : bad ? 'bad' : 'good');
+  info.innerHTML = (!wait ? '' : `<b>${esc(monthName())} henüz dağıtılmadı.</b> ${leave || no || hand ? `Girilen: ${leave} izin günü, ${no} istenmeyen gün${hand ? `, ${hand} elle yazılan vardiya (dağıtımda korunur)` : ''}. Eksik yoksa` : 'Önce izinleri ve istenmeyen günleri girin, sonra'} <b>Otomatik Dağıt</b>'a basın. ${bad ? 'Kırmızı yerler henüz dolmadı, dağıtınca dolar. ' : ''}`) +
+    (bad ? `${wait ? '' : `⚠ ${bad} uyarı var. `}<button onclick="$('#warn').scrollIntoView({ behavior: 'smooth' })">Ayrıntıları göster ↓</button>`
+      : !wait ? '✓ Sorun yok: her gün yeterli kişi var, kurala uymayan vardiya yok.' : '');
 }
 
 /* Hücre menüsü */
 const pop = $('#pop'); let popTarget = null;
 function openPop(td) {
-  popTarget = td;
+  popTarget = td; $('#toast').classList.remove('show');                 // bildirim menünün düğmelerini kapatmasın
   const p = data.nurses.find(x => x.id === td.dataset.n);
   pop.innerHTML = `<div class="ttl">${esc(p.name)} · ${td.dataset.d} ${esc(monthName())}</div>` +
     (td.classList.contains('issue') ? `<div class="why">⚠ ${esc(td.title)}</div>` : '') +
+    (td.classList.contains('fix') ? '<div class="why info">Elle yazıldı, Otomatik Dağıt değiştirmez. Serbest bırakmak için “Boş bırak”ı seçin.</div>' : '') +
     activeShifts().map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span class="sa">${s.hours} sa</span></button>`).join('') +
     `<button data-v="${LEAVE}"><span class="chip leave">İZ</span> İzin</button>
      <button data-v="${TRAVEL}"><span class="chip leave">YOL</span> Yol izni (bu günden izne kadar)</button>
@@ -606,16 +611,23 @@ pop.addEventListener('click', e => {
   else if (v === 'OFF') { delete c[d]; if (!setOff(p, [d], true)) { if (old) c[d] = old; return; } }
   else if (v) c[d] = v;
   else { delete c[d]; setOff(p, [d], false); }
+  const f = p.fixedDays = p.fixedDays || {};                           // elle yazılan vardiya işaretlenir, yeniden dağıtımda korunur
+  f[ym] = (f[ym] || []).filter(x => x !== d).concat(shiftById(v) ? d : []);
   changed();
   document.querySelector(`td.cell[data-n="${n}"][data-d="${d}"]`)?.focus();
 });
 document.addEventListener('click', e => { if (popTarget && !pop.contains(e.target) && !e.target.closest('td.cell')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && popTarget) closePop(); });
 
+// Bu aydaki vardiyalar: [elle yazılan, dağıtılan]
+function shiftCounts() {
+  const hand = data.nurses.reduce((t, p) => t + Scheduler.fixedDays(data, p, ym).length, 0);
+  return [hand, Object.values(data.schedules[ym] || {}).flatMap(c => Object.values(c)).filter(shiftById).length - hand];
+}
 $('#autoBtn').onclick = () => {
   if (!data.nurses.length) return showTab('team');
-  const has = Object.values(data.schedules[ym] || {}).some(c => Object.values(c).some(v => shiftById(v)));
-  if (has && !confirm(monthName() + ' vardiyaları silinip yeniden dağıtılacak; elle yazdığınız vardiyalar da değişir. İzinler, yol izinleri ve istenmeyen günler kalır. Devam edilsin mi?')) return;
+  const [hand, auto] = shiftCounts();
+  if (auto && !confirm(`${monthName()} yeniden dağıtılacak. ${hand ? `Elle yazdığınız ${hand} vardiya, izinler` : 'İzinler'}, yol izinleri ve istenmeyen günler kalır; diğer vardiyalar değişir. Devam edilsin mi?`)) return;
   const btn = $('#autoBtn'), text = btn.textContent;
   btn.disabled = true; btn.textContent = '⏳ Dağıtılıyor…'; toast('Dağıtılıyor, ekran birkaç saniye donabilir…');  // telefonda daha uzun sürer
   setTimeout(() => {
@@ -629,13 +641,13 @@ $('#autoBtn').onclick = () => {
 };
 $('#moreBtn').onclick = e => e.target.setAttribute('aria-expanded', $('#more').classList.toggle('open'));
 $('#clearShiftsBtn').onclick = () => {
-  if (!confirm(monthName() + ' vardiyaları silinsin mi? İzinler, yol izinleri ve istenmeyen günler kalır.')) return;
+  if (!confirm(monthName() + ' vardiyaları silinsin mi? Elle yazdıklarınız da silinir. İzinler, yol izinleri ve istenmeyen günler kalır.')) return;
   Scheduler.clearShifts(data, ym); changed(); toast(monthName() + ' vardiyaları silindi, izinler duruyor');
 };
 $('#clearBtn').onclick = () => {
   if (!confirm(monthName() + ' tamamen boşaltılsın mı? Vardiyalar, izinler, yol izinleri ve istenmeyen günler (hafta sonu seçimleri dahil) silinir.')) return;
   delete data.schedules[ym];
-  for (const p of data.nurses) if (p.offDays) delete p.offDays[ym];
+  for (const p of data.nurses) for (const k of ['offDays', 'fixedDays']) if (p[k]) delete p[k][ym];
   changed(); toast(monthName() + ' tamamen boşaltıldı');
 };
 $('#csvBtn').onclick = () => {

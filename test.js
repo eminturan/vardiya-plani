@@ -157,10 +157,40 @@ for (const c of [{ G: 2, T: 1 }, { G: 0, T: 0 }, { G: 1 }]) {
 const elle = sayili({ G: 2, T: 0 }, { schedules: { '2027-01': { k0: { 1: 'N', 5: 'G' }, k13: { 1: 'T' } } } });
 assert.deepStrictEqual(S.check(elle, '2027-01').counts, { k0: ['16: 1/2'] }, 'elle bozulan sayı uyarı vermeli; dağıtılmamış kişi vermez');
 
+// Elle yazılan vardiya (fixedDays) yeniden dağıtımda yerinde kalır, kalan günler ona göre dolar
+const sabitle = (yaz, c = { G: 2, T: 1 }) => {
+  const d = sayili(c, { schedules: { '2027-01': structuredClone(yaz) } });
+  d.nurses = d.nurses.map(p => yaz[p.id] ? { ...p, fixedDays: { '2027-01': Object.keys(yaz[p.id]).map(Number).filter(x => yaz[p.id][x] !== 'IZ') } } : p);
+  return d;
+};
+const yerinde = (d, yaz, ad) => { for (const id in yaz) for (const g in yaz[id]) assert.strictEqual(d.schedules['2027-01'][id][g], yaz[id][g], `${ad}: ${id} ${g} yerinde kalmalı`); };
+const elYazisi = { k0: { 5: 'N', 12: 'T' }, k1: { 5: 'N' }, k13: { 5: 'T', 6: 'G' } }, sabit = sabitle(elYazisi);
+for (let i = 0; i < 2; i++) {
+  sabit.schedules['2027-01'] = S.generate(sabit, '2027-01');
+  yerinde(sabit, elYazisi, 'dağıtım ' + i);
+  const r = S.check(sabit, '2027-01');
+  assert.deepStrictEqual([r.missing, r.excess, r.issues, r.counts], [{}, {}, {}, {}], 'elle yazılanların etrafı eksiksiz dolmalı');
+}
+// Elle sınırdan fazla yazılan gün: fazlası durur, üstüne eklenmez, aynı günün gecesi yine dolar
+const altiKisi = Object.fromEntries([13, 14, 15, 16, 17, 18].map(i => ['k' + i, { 3: 'T' }])), dolup = sabitle(altiKisi);
+dolup.schedules['2027-01'] = S.generate(dolup, '2027-01');
+yerinde(dolup, altiKisi, 'fazla gün');
+assert.deepStrictEqual([S.check(dolup, '2027-01').missing, S.check(dolup, '2027-01').excess], [{}, { 3: ['Gündüz: 1 fazla'] }]);
+// İzne bağlı hafta sonuna (9 Ocak cumartesi) elle yazılan vardiya da kalır
+const izinArasi = { k0: { 8: 'IZ', 9: 'N', 11: 'IZ' } }, araGun = sabitle(izinArasi);
+araGun.schedules['2027-01'] = S.generate(araGun, '2027-01'); yerinde(araGun, izinArasi, 'izne bağlı hafta sonu');
+// Hiçbir güne yazılamayan kişinin elle vardiyası da kalır
+const tek = { ...sabitle({ k0: { 5: 'N' } }) }; tek.nurses = [{ ...tek.nurses[0], noShifts: ['T', 'G', 'N'] }];
+assert.deepStrictEqual(S.generate(tek, '2027-01'), { k0: { 5: 'N' } });
+// İşaretli gün sonradan izne çevrilmiş ya da boşaltılmışsa işaret düşer; yoksa oraya dağıtılan vardiya elle yazılmış sanılır
+const eski = sabitle({ k0: { 5: 'N', 6: 'IZ' } }); eski.nurses[0].fixedDays['2027-01'] = [5, 6, 7];
+S.generate(eski, '2027-01'); assert.deepStrictEqual(eski.nurses[0].fixedDays['2027-01'], [5]);
+
 // Yalnız vardiyaları temizleme: izin ve yol izni kalır, diğer aylara dokunulmaz
-const temiz = { schedules: { '2027-01': { a: { 1: 'N', 2: 'YOL', 3: 'IZ', 9: 'T' }, b: { 4: 'G' } }, '2027-02': { a: { 1: 'N' } } } };
+const temiz = { nurses: [{ id: 'a', fixedDays: { '2027-01': [1], '2027-02': [1] } }, { id: 'b' }], schedules: { '2027-01': { a: { 1: 'N', 2: 'YOL', 3: 'IZ', 9: 'T' }, b: { 4: 'G' } }, '2027-02': { a: { 1: 'N' } } } };
 S.clearShifts(temiz, '2027-01'); S.clearShifts(temiz, '2027-03');
 assert.deepStrictEqual(temiz.schedules, { '2027-01': { a: { 2: 'YOL', 3: 'IZ' }, b: {} }, '2027-02': { a: { 1: 'N' } } });
+assert.deepStrictEqual(temiz.nurses[0].fixedDays, { '2027-02': [1] }, 'elle yazılan vardiyaların işareti de silinir');
 
 // Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
 for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
