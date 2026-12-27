@@ -197,7 +197,7 @@
   }
  ],
  "rules": {
-  "restAfter": 24,
+  "restAfter": 16,
   "maxConsecutive": 4,
   "maxOff": 4,
   "maxTravel": 3
