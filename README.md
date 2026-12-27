@@ -15,6 +15,8 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 2. **Ayarlar**: vardiya türlerini (varsayılan 8/16/24 saat) ve her gün kaç kişi gerektiğini ayarlayın.
 3. **Çizelge**: ayı seçin → günlere tıklayıp **İzin**, **Yol izni** veya **Çalışmak istemiyor** seçin (hafta sonları **Ekip**'ten de gün gün kapatılabilir) → **Otomatik Dağıt** → gerekirse hücreye tıklayıp elle düzeltin → **Kaydet**. **Vardiyaları temizle** yalnız vardiyaları, **Hepsini temizle** izinleri ve istenmeyen günleri de siler.
 
+Telefonda sekmeler ekranın altındadır; temizleme, Excel ve yazdırma **⋯** düğmesindedir. Çizelge'de isme dokununca o kişinin aylık takvimi açılır, oradan da giriş yapılabilir.
+
 ## Dağıtım kuralları
 - İzinli günlere vardiya yazılmaz; yeniden dağıtımda izinler korunur.
 - İki izin gününün arasında kalan hafta sonu (ör. cuma ve pazartesi izinli) kendiliğinden izin sayılır.

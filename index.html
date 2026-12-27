@@ -55,7 +55,7 @@
 
   /* Çizelge */
   .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: 13px; }
-  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend span { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
   .chip { display: inline-block; min-width: 26px; padding: 1px 5px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 11px; text-align: center; }
   .scroll { overflow: auto; border: 1px solid var(--line); border-radius: 10px; max-height: calc(100vh - 230px); }
   table.grid { border-collapse: separate; border-spacing: 0; font-size: 12px; }
@@ -66,6 +66,21 @@
   table.grid thead .name { z-index: 3; }
   table.grid .we { background: var(--we); }
   table.grid .short { background: var(--bad-bg) !important; color: var(--bad); }
+  table.grid th.today, table.cal small.today { color: var(--pri); font-weight: 700; box-shadow: inset 0 -3px var(--pri); }
+  .who { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  td.name[data-who] { cursor: pointer; }
+  .who:hover { color: var(--pri); text-decoration: underline; }
+  .hr { display: none; }
+  .hours.over, .hr.over { color: var(--bad); } .hours.under, .hr.under { color: #b45309; }
+  /* Tek kişinin aylık takvimi */
+  .solo { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .solo select { flex: 1; max-width: 320px; font-weight: 600; }
+  table.cal { border-collapse: separate; border-spacing: 4px; table-layout: fixed; width: 100%; max-width: 620px; }
+  table.cal th { font-size: 12px; color: var(--mute); font-weight: 600; }
+  table.cal td.cell { height: 58px; border: 1px solid var(--line); border-radius: 8px; text-align: center; vertical-align: top; padding: 3px; font-weight: 700; }
+  table.cal td.we { background: var(--we); }
+  table.cal small { display: block; font-size: 11px; font-weight: 400; color: var(--mute); margin-bottom: 3px; }
+  table.cal .chip { font-size: 14px; padding: 2px 7px; }
   td.cell { cursor: pointer; }
   td.cell:hover { outline: 2px solid var(--pri); outline-offset: -2px; }
   td.cell .chip { font-size: 11px; }
@@ -77,7 +92,7 @@
   .wk.all { background: #fff; border-color: var(--line); color: var(--ink); font-weight: 500; margin-right: 6px; }
   .wk[aria-pressed=false] { background: #fff; border-color: var(--line); color: #94a3b8; text-decoration: line-through; }
   td.cell.issue { box-shadow: inset 0 0 0 2px var(--bad); }
-  .leave, table.grid td.leave { background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f8fafc 4px, #f8fafc 8px); color: var(--mute); font-weight: 700; }
+  .leave, table.grid td.leave, table.cal td.leave { background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f8fafc 4px, #f8fafc 8px); color: var(--mute); font-weight: 700; }
   td.tot { position: sticky; right: 0; background: var(--card); min-width: 90px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
   td.tot.over { color: var(--bad); } td.tot.under { color: #b45309; }
   tfoot td { font-size: 11px; color: var(--mute); }
@@ -85,18 +100,103 @@
   .warn:empty { display: none; }
 
   #pop { position: absolute; z-index: 50; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0003; padding: 6px; display: none; min-width: 180px; }
+  #pop.open { display: block; }
+  #pop .sa { margin-left: auto; color: var(--mute); }
+  #pop .chip { flex: none; }
+  #pop .why { font-size: 12px; color: var(--bad); padding: 0 8px 6px; max-width: 260px; }
   #pop .ttl { font-size: 12px; color: var(--mute); padding: 4px 8px 6px; }
   #pop button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 7px 8px; border-radius: 6px; cursor: pointer; font: inherit; text-align: left; }
   #pop button:hover, #pop button:focus { background: var(--we); outline: none; }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 99; }
   #toast.show { opacity: 1; }
   .hide { display: none !important; }
+  #more { display: contents; }
+  #moreBtn, details.hint > summary { display: none; }
+
+  /* Telefon ve dik tablet; ikinci koşul yan çevrilmiş telefon */
+  @media screen and (max-width: 820px), screen and (max-height: 500px) {
+    body { padding-bottom: 64px; }
+    button, select, td.cell, summary { touch-action: manipulation; }
+    input, select { font-size: 16px; min-height: 42px; }                /* 16px altında iOS odaklanınca sayfayı büyütür */
+    button.btn { min-height: 42px; }
+    .bar { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; padding: 6px 12px; }
+    .bar h1 { grid-area: 1 / 1; font-size: 15px; margin: 0; }
+    .bar .status { grid-area: 2 / 1; font-size: 12px; }
+    #reloadBtn { grid-area: 1 / 2 / 3; } #saveBtn { grid-area: 1 / 3 / 3; }
+    .bar .grow, #reloadBtn .lbl { display: none; }
+    nav { position: fixed; bottom: 0; left: 0; right: 0; gap: 0; padding: 0; border-radius: 0; background: var(--card); border-top: 1px solid var(--line); }
+    nav button { flex: 1; min-height: 56px; border-radius: 0; font-size: 12px; }
+    nav button::before { display: block; font-size: 19px; line-height: 1.2; }
+    nav [data-tab=plan]::before { content: '📅'; } nav [data-tab=team]::before { content: '👥'; } nav [data-tab=settings]::before { content: '⚙️'; }
+    nav button.on { color: var(--pri); box-shadow: inset 0 3px var(--pri); }
+    main { padding: 8px; }
+    .card { padding: 12px 10px; margin-bottom: 10px; }
+    .month { width: 100%; justify-content: space-between; }
+    .month button { min-width: 52px; }
+    #tab-plan .row .grow { display: none; }
+    #autoBtn { flex: 1; }
+    #moreBtn { display: block; min-width: 52px; }
+    #more { display: none; width: 100%; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #more.open { display: grid; }
+    details.hint > summary { display: list-item; cursor: pointer; padding: 6px 0; color: var(--pri); }
+
+    /* Çizelge önce, açıklamalar altta */
+    #tab-plan .card { display: flex; flex-direction: column; }
+    #tab-plan .legend, #tab-plan .hint { order: 1; margin: 12px 0 0; }
+    .scroll { margin: 0 -10px; border-radius: 0; border-width: 1px 0; max-height: calc(100vh - 130px); max-height: max(250px, calc(100dvh - 130px)); overscroll-behavior-x: contain; }
+    table.grid th, table.grid td { min-width: 35px; height: 42px; }
+    table.grid .name, table.grid .who { width: 108px; min-width: 108px; max-width: 108px; overflow: hidden; text-overflow: ellipsis; }
+    table.grid .name { padding: 0 0 0 8px; white-space: normal; line-height: 1.2; }
+    table.grid .who { display: block; width: 100px; min-width: 0; white-space: nowrap; padding: 4px 0 0; }
+    table.grid .hr { display: block; font-size: 11px; font-weight: 400; color: var(--mute); padding-bottom: 4px; }
+    table.grid .hr.over { color: var(--bad); } table.grid .hr.under { color: #b45309; }
+    table.grid .tot { display: none; }
+    table.cal { border-spacing: 3px; }
+
+    /* Hücre menüsü alttan açılır */
+    #pop { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; border-radius: 16px 16px 0 0; padding: 10px 10px 14px; box-shadow: 0 0 0 100vmax #0006; max-height: 80vh; overflow: auto; }
+    #pop.open { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    #pop .ttl, #pop .why { grid-column: 1 / -1; font-size: 14px; max-width: none; padding: 2px 4px; }
+    #pop .ttl { color: var(--ink); font-weight: 600; }
+    #pop button { min-height: 50px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; line-height: 1.2; }
+    #pop .sa { display: none; }
+    #pop button:last-child { grid-column: 1 / -1; justify-content: center; }
+    #toast { bottom: 74px; width: max-content; max-width: 92vw; }
+
+    /* Ekip ve vardiya türleri: her satır bir kart */
+    table.stack, table.stack tbody { display: block; }
+    table.stack th { display: none; }
+    table.stack th.keep { display: block; text-align: center; }
+    table.stack tr { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 12px 0; border-top: 1px solid var(--line); }
+    table.stack tr:first-child { display: block; padding: 0; border: 0; }
+    table.stack td { border: 0; padding: 0; text-align: left !important; }
+    table.stack td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--mute); margin-bottom: 2px; }
+    table.stack td.wide { order: -2; flex: 1; min-width: calc(100% - 60px); }
+    table.stack td.wide input { width: 100%; font-weight: 600; }
+    table.stack td:last-child { order: -1; }
+    table.stack td.days { order: 1; flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; }
+    table.stack td.days::before { grid-column: 1 / -1; margin: 0; }
+    table.stack input[type=number] { width: 72px; }
+    table.stack input[type=checkbox] { width: 26px !important; height: 26px !important; min-height: 0; margin: 8px 6px; }
+    table.stack .icon { min-width: 44px; min-height: 42px; }
+    .wk, .pref { min-height: 42px; }
+    .pref { min-width: 50px; font-size: 13px; }
+    .wk { margin: 0 !important; padding: 0; }
+    .stack th .icon, .rules .icon { min-width: 44px; min-height: 42px; }
+    #addNurse label:first-child, #ghForm label { flex: 1 1 100%; }
+    #addNurse label:first-child input, #ghForm label input { width: 100% !important; }
+    .rules label, .rules .head { gap: 10px; }
+    .rules .val { width: 118px; }
+    .rules input[type=checkbox] { width: 26px; height: 26px; min-height: 0; }
+    .rules .head { flex-wrap: wrap; }
+  }
 
   @media print {
     header, .noprint, .warn { display: none !important; }
     main { padding: 0; } .card { border: 0; padding: 0; }
     .scroll { max-height: none; overflow: visible; border: 0; }
     table.grid { font-size: 9px; } table.grid th, table.grid td { min-width: 0; height: 20px; }
+    #printTitle { display: block !important; }
     td.tot, table.grid .name { position: static; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
@@ -113,7 +213,7 @@
     </nav>
     <div class="grow"></div>
     <span class="status" id="status"><span class="dot"></span><span id="statusText">Yükleniyor…</span></span>
-    <button class="btn" id="reloadBtn" title="Bu tarayıcıdaki kopyayı bırakıp GitHub'daki son kaydı getirir">↻ Son kaydı getir</button>
+    <button class="btn" id="reloadBtn" title="Bu tarayıcıdaki kopyayı bırakıp GitHub'daki son kaydı getirir">↻<span class="lbl"> Son kaydı getir</span></button>
     <button class="btn pri" id="saveBtn">💾 Kaydet</button>
   </div>
 </header>
@@ -130,14 +230,17 @@
         </div>
         <div class="grow"></div>
         <button class="btn pri" id="autoBtn">✨ Otomatik Dağıt</button>
+        <button class="btn" id="moreBtn" aria-label="Diğer işlemler" aria-expanded="false" aria-controls="more">⋯</button>
+        <div id="more">
         <button class="btn" id="clearShiftsBtn" title="İzinler, yol izinleri ve istenmeyen günler kalır">Vardiyaları temizle</button>
         <button class="btn" id="clearBtn" title="Vardiyalar, izinler ve istenmeyen günler silinir">Hepsini temizle</button>
         <button class="btn" id="csvBtn">⬇ Excel (CSV)</button>
         <button class="btn" onclick="print()">🖨 Yazdır</button>
+        </div>
       </div>
       <h2 class="hide" id="printTitle"></h2>
       <div class="legend" id="legend"></div>
-      <p class="hint noprint">Hücreye tıklayıp vardiya, <b>İzin</b>, <b>Yol izni</b> ya da <b>Çalışmak istemiyor</b> seçin. Önce bunları girin, sonra <b>Otomatik Dağıt</b>'a basın; izinler ve istekler korunur, kalan günler dengeli şekilde dağıtılır.</p>
+      <details class="hint noprint" open><summary>Nasıl kullanılır?</summary>Hücreye tıklayıp vardiya, <b>İzin</b>, <b>Yol izni</b> ya da <b>Çalışmak istemiyor</b> seçin. İsme tıklayınca kişinin aylık takvimi açılır. Önce bunları girin, sonra <b>Otomatik Dağıt</b>'a basın; izinler ve istekler korunur, kalan günler dengeli şekilde dağıtılır.</details>
       <div id="gridWrap"></div>
       <div class="warn" id="warn"></div>
     </div>
@@ -147,7 +250,7 @@
   <section id="tab-team" class="hide">
     <div class="card">
       <h2>Ekip</h2>
-      <p class="hint">Aylık hedef saat, kişinin o ay en az çalışacağı saattir. Vardiyaların dolması için gerekirse Ayarlar'daki fazla saat kadar üstüne çıkılır. Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya düğmelerine tıklayarak seçin: <b>✓</b> çalışır, <b>gerekirse</b> yalnızca saatini tamamlamak ya da boşluk doldurmak için yazılır, <b>✕</b> hiç yazılmaz.</p>
+      <details class="hint" open><summary>Nasıl kullanılır?</summary>Aylık hedef saat, kişinin o ay en az çalışacağı saattir. Vardiyaların dolması için gerekirse Ayarlar'daki fazla saat kadar üstüne çıkılır. Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya düğmelerine tıklayarak seçin: <b>✓</b> çalışır, <b>gerekirse</b> yalnızca saatini tamamlamak ya da boşluk doldurmak için yazılır, <b>✕</b> hiç yazılmaz.</details>
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
         <label>Aylık hedef saat<input name="target" type="number" min="0" value="208"></label>
@@ -161,7 +264,7 @@
   <section id="tab-settings" class="hide">
     <div class="card">
       <h2>Vardiya türleri</h2>
-      <p class="hint">Gündüz ve Gece kutuları, o vardiyada çalışanın hangi dönemde sayılacağını gösterir: 8 saat gündüze, 16 saat (mesai bitiminden sabaha) geceye, 24 saat ikisine de sayılır. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</p>
+      <details class="hint" open><summary>Nasıl kullanılır?</summary>Gündüz ve Gece kutuları, o vardiyada çalışanın hangi dönemde sayılacağını gösterir: 8 saat gündüze, 16 saat (mesai bitiminden sabaha) geceye, 24 saat ikisine de sayılır. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</details>
       <div id="shiftList"></div>
       <button class="btn" id="addShift" style="margin-top:10px">+ Vardiya türü ekle</button>
     </div>
@@ -193,7 +296,7 @@
       <h2>GitHub kayıt ayarları</h2>
       <p class="hint">Veri, deponun <b id="ghBranch"></b> dalındaki <code>data.json</code> dosyasına yazılır. Token yalnızca bu tarayıcıda saklanır, dosyaya yazılmaz.
         Token: GitHub → Settings → Developer settings → Fine-grained tokens → yalnızca bu depo, <b>Contents: Read and write</b>.</p>
-      <div class="row">
+      <div class="row" id="ghForm">
         <label>Kullanıcı / kurum<input id="ghOwner" placeholder="kullanici"></label>
         <label>Depo<input id="ghRepo" placeholder="vardiya"></label>
         <label>Token<input id="ghToken" type="password" placeholder="github_pat_…" style="width:260px"></label>
@@ -291,6 +394,7 @@ async function save() {
 function showTab(t) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   ['plan', 'team', 'settings'].forEach(x => $('#tab-' + x).classList.toggle('hide', x !== t));
+  if (t === 'plan') renderPlan();                                       // gizliyken kaydırma yeri ayarlanamaz
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -307,6 +411,7 @@ function cellHtml(v) {
   return s ? `<span class="chip" style="background:${esc(s.color)}">${esc(s.code)}</span>` : '';
 }
 
+let solo = '', gridPos = [0, 0], gridYm;                                // solo: yalnız takvimi gösterilen kişi; gridPos: tablonun kaydırma yeri
 function renderPlan() {
   $('#monthLbl').textContent = $('#printTitle').textContent = monthName();
   $('#legend').innerHTML = activeShifts().map(s => `<span>${cellHtml(s.id)} ${esc(s.name)} · ${s.hours} sa</span>`).join('') +
@@ -320,19 +425,22 @@ function renderPlan() {
   const days = Array.from({ length: n }, (_, i) => i + 1);
   const wd = d => new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
   const we = d => Scheduler.isWeekend(ym, d) ? 'we' : '';
+  const now = new Date(), today = now.getFullYear() === y && now.getMonth() === m - 1 ? now.getDate() : 0;
+  const hrCls = p => { const hr = chk.hours[p.id], t = +p.target || 0; return t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''; };
+  const cellTd = (p, d, label = '') => {
+    const v = Scheduler.cell(data, p, ym, d), auto = !(s[p.id] || {})[d] && v === LEAVE;
+    const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d);
+    return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İzne bağlı hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : ''))}">${label}${off ? '–' : cellHtml(v)}</td>`;
+  };
+  const old = $('#gridWrap .scroll'), who = data.nurses.find(p => p.id === solo);
+  if (old?.clientWidth) gridPos = [old.scrollLeft, old.scrollTop];
   let h = '<div class="scroll"><table class="grid"><thead><tr><th class="name">Hemşire</th>';
-  h += days.map(d => `<th class="${we(d)} ${chk.missing[d] || chk.excess[d] ? 'short' : ''}" title="${esc([...(chk.missing[d] || []), ...(chk.excess[d] || [])].join('\n'))}">${d}<small>${wd(d)}</small></th>`).join('');
+  h += days.map(d => `<th class="${we(d)} ${chk.missing[d] || chk.excess[d] ? 'short' : ''} ${d === today ? 'today' : ''}" title="${esc([...(chk.missing[d] || []), ...(chk.excess[d] || [])].join('\n'))}">${d}<small>${wd(d)}</small></th>`).join('');
   h += '<th class="tot" style="position:sticky;top:0;z-index:3">Saat</th></tr></thead><tbody>';
   for (const p of data.nurses) {
-    const c = s[p.id] || {};
-    h += `<tr><td class="name">${esc(p.name)}</td>`;
-    h += days.map(d => {
-      const v = Scheduler.cell(data, p, ym, d), auto = !c[d] && v === LEAVE;
-      const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d);
-      return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İzne bağlı hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : ''))}">${off ? '–' : cellHtml(v)}</td>`;
-    }).join('');
-    const hr = chk.hours[p.id], t = +p.target || 0;
-    h += `<td class="tot ${t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''}">${hr} / ${t}</td></tr>`;
+    const hours = `${chk.hours[p.id]} / ${+p.target || 0}`, cls = hrCls(p);
+    h += `<tr><td class="name" data-who="${esc(p.id)}"><button class="who" title="${esc(p.name)}: aylık takvimi aç">${esc(p.name)}</button><small class="hr ${cls}">${hours}</small></td>`;
+    h += days.map(d => cellTd(p, d)).join('') + `<td class="tot ${cls}">${hours}</td></tr>`;
   }
   h += '</tbody><tfoot>';
   for (const [k, name] of Object.entries(Scheduler.PERIODS)) {
@@ -342,14 +450,28 @@ function renderPlan() {
     }).join('') + '<td class="tot"></td></tr>';
   }
   h += '</tfoot></table></div>';
+  if (who) {
+    const cells = [...Array((new Date(y, m - 1, 1).getDay() + 6) % 7).fill('<td></td>'), ...days.map(d => cellTd(who, d, `<small class="${d === today ? 'today' : ''}">${d}</small>`))];
+    const count = id => Object.values(s[who.id] || {}).filter(v => v === id).length;
+    h = `<div class="solo"><button class="btn noprint" data-who="">‹ Tüm ekip</button><select id="who" aria-label="Kişi">${data.nurses.map(p => `<option value="${esc(p.id)}" ${p === who ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+      <div class="legend"><b class="hours ${hrCls(who)}">${chk.hours[who.id]} / ${+who.target || 0} saat</b>${activeShifts().map(x => `<span>${cellHtml(x.id)} × ${count(x.id)}</span>`).join('')}</div>
+      <table class="cal"><thead><tr>${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>`;
+    for (let i = 0; i < cells.length; i += 7) h += '<tr>' + cells.slice(i, i + 7).join('') + '</tr>';
+    h += '</tbody></table>';
+  }
   $('#gridWrap').innerHTML = h;
+  const box = $('#gridWrap .scroll');                                   // her değişiklikte tablo başa dönmesin; ay değişince bugüne gelsin
+  if (box?.clientWidth) {
+    if (gridYm !== ym) { const t = box.querySelector('.today'); gridYm = ym; gridPos = [t ? t.getBoundingClientRect().left - box.querySelector('.name').getBoundingClientRect().right : 0, 0]; }
+    [box.scrollLeft, box.scrollTop] = gridPos;
+  }
   const planned = Object.values(chk.hours).some(Boolean);
   const low = data.nurses.filter(p => planned && chk.hours[p.id] < p.target), high = data.nurses.filter(p => +p.target && chk.hours[p.id] > p.target + data.rules.maxExtra);
   const off = data.nurses.filter(p => chk.counts[p.id]), short = Object.keys(chk.missing), over = Object.keys(chk.excess), iss = Object.keys(chk.issues).length;
   $('#warn').innerHTML = [
     short.length ? `⚠ <b>${short.length} günde personel eksik</b> (kırmızı sütunlar): ${short.slice(0, 8).join(', ')}${short.length > 8 ? '…' : ''}. Ekibe kişi ekleyin veya ihtiyacı azaltın.` : '',
     over.length ? `⚠ <b>${over.length} günde ihtiyaçtan fazla kişi var:</b> ${over.slice(0, 8).join(', ')}${over.length > 8 ? '…' : ''}` : '',
-    iss ? `⚠ <b>${iss} hücrede kural ihlali</b> (kırmızı çerçeveli) — üzerine gelince nedeni görünür.` : '',
+    iss ? `⚠ <b>${iss} hücrede kural ihlali</b> (kırmızı çerçeveli) — üzerine gelince ya da dokununca nedeni görünür.` : '',
     off.length ? `⚠ <b>${off.length} kişide aylık 16/8 sayısı tutmuyor:</b> ${off.slice(0, 5).map(p => `${esc(p.name)} (${esc(chk.counts[p.id].join(', '))})`).join(', ')}${off.length > 5 ? '…' : ''}. Yeniden dağıtın ya da Ayarlar'dan sayıyı değiştirin.` : '',
     low.length ? `⚠ <b>${low.length} kişi aylık hedefinin altında:</b> ${low.slice(0, 5).map(p => esc(p.name)).join(', ')}${low.length > 5 ? '…' : ''}${short.length ? '' : ' — günlük kişi sınırı dolu olduğu için daha fazla vardiya yazılamaz; eksik saat ekibe eşit dağıtılır.'}` : '',
     high.length ? `⚠ <b>${high.length} kişi izin verilen saatin üstünde:</b> ${high.slice(0, 5).map(p => esc(p.name)).join(', ')}${high.length > 5 ? '…' : ''}` : '',
@@ -362,12 +484,13 @@ function openPop(td) {
   popTarget = td;
   const p = data.nurses.find(x => x.id === td.dataset.n);
   pop.innerHTML = `<div class="ttl">${esc(p.name)} · ${td.dataset.d} ${esc(monthName())}</div>` +
-    activeShifts().map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span style="margin-left:auto;color:var(--mute)">${s.hours} sa</span></button>`).join('') +
+    (td.classList.contains('issue') ? `<div class="why">⚠ ${esc(td.title)}</div>` : '') +
+    activeShifts().map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span class="sa">${s.hours} sa</span></button>`).join('') +
     `<button data-v="${LEAVE}"><span class="chip leave">İZ</span> İzin</button>
      <button data-v="${TRAVEL}"><span class="chip leave">YOL</span> Yol izni (bu günden izne kadar)</button>
      <button data-v="OFF"><span class="chip" style="color:#94a3b8">–</span> Çalışmak istemiyor</button><button data-v="">✕ Boş bırak</button>`;
   const r = td.getBoundingClientRect();
-  pop.style.display = 'block';
+  pop.classList.add('open');
   pop.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - pop.offsetWidth - 10) + 'px';
   pop.style.top = (r.bottom + scrollY + pop.offsetHeight > scrollY + innerHeight ? r.top + scrollY - pop.offsetHeight - 4 : r.bottom + scrollY + 4) + 'px';
   pop.querySelector('button').focus();
@@ -389,7 +512,9 @@ function setTravel(p, d) {
   for (let x = d; x < start; x++) { const t = Scheduler.norm(ym, x); cellsOf(t.ym, p.id)[t.d] = TRAVEL; }
   return true;
 }
-function closePop() { pop.style.display = 'none'; popTarget?.focus(); popTarget = null; }
+function closePop() { pop.classList.remove('open'); popTarget?.focus(); popTarget = null; }
+$('#gridWrap').addEventListener('click', e => { const b = e.target.closest('[data-who]'); if (b) { solo = b.dataset.who; renderPlan(); } });
+$('#gridWrap').addEventListener('change', e => { if (e.target.id === 'who') { solo = e.target.value; renderPlan(); $('#who').focus(); } });
 $('#gridWrap').addEventListener('click', e => { const td = e.target.closest('td.cell'); if (td) openPop(td); });
 $('#gridWrap').addEventListener('keydown', e => { const td = e.target.closest('td.cell'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPop(td); } });
 pop.addEventListener('click', e => {
@@ -411,9 +536,14 @@ $('#autoBtn').onclick = () => {
   if (!data.nurses.length) return showTab('team');
   const has = Object.values(data.schedules[ym] || {}).some(c => Object.values(c).some(v => shiftById(v)));
   if (has && !confirm('Bu aydaki vardiyalar yeniden dağıtılacak (izinler ve istenmeyen günler korunur). Devam edilsin mi?')) return;
-  data.schedules[ym] = Scheduler.generate(data, ym);
-  changed(); toast('Dağıtım tamamlandı');
+  const btn = $('#autoBtn'), text = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳ Dağıtılıyor…';               // hesap sayfayı birkaç saniye dondurur, telefonda daha uzun
+  setTimeout(() => {
+    try { data.schedules[ym] = Scheduler.generate(data, ym); changed(); toast('Dağıtım tamamlandı'); }
+    finally { btn.disabled = false; btn.textContent = text; }
+  }, 50);
 };
+$('#moreBtn').onclick = e => e.target.setAttribute('aria-expanded', $('#more').classList.toggle('open'));
 $('#clearShiftsBtn').onclick = () => {
   if (!confirm(monthName() + ' vardiyaları silinsin mi? İzinler, yol izinleri ve çalışılmak istenmeyen günler kalır.')) return;
   Scheduler.clearShifts(data, ym); changed(); toast('Vardiyalar temizlendi');
@@ -438,12 +568,12 @@ const PREF = { yes: ['✓', 'Çalışır'], soft: ['gerekirse', 'Yalnızca gerek
 function renderTeam() {
   const wks = Scheduler.weekendDays(ym), [y, m] = ym.split('-').map(Number);
   const wkLabel = d => d + ' ' + new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
-  $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th>
-    <th style="white-space:nowrap">Çalışacağı hafta sonu günleri<br><span style="font-weight:400"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><span style="text-transform:capitalize">${esc(monthName())}</span><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
-    data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%;min-width:170px"></td>
-      <td><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
-      <td style="white-space:nowrap">${(() => { const none = wks.every(d => Scheduler.dayOff(p, ym, d)); return `<button class="wk all" data-i="${i}" data-wkall="${none ? 'on' : 'off'}" title="${none ? 'Tüm hafta sonu günlerini aç' : 'Tüm hafta sonu günlerini kapat'}">${none ? 'Hepsini aç' : 'Hiçbiri'}</button>`; })()}${wks.map(d => { const on = !Scheduler.dayOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())}" style="${new Date(y, m - 1, d).getDay() === 0 ? 'margin-right:8px' : ''}">${wkLabel(d)}</button>`; }).join('')}</td>
-      ${activeShifts().map(sf => { const v = Scheduler.shiftPref(p, sf.id); return `<td style="text-align:center"><button class="pref ${v}" data-i="${i}" data-shift="${sf.id}" title="${PREF[v][1]} — değiştirmek için tıklayın" aria-label="${esc(p.name)}, ${esc(sf.name)}: ${PREF[v][1]}">${PREF[v][0]}</button></td>`; }).join('')}
+  $('#teamList').innerHTML = data.nurses.length ? `<table class="form stack"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th>
+    <th class="keep" style="white-space:nowrap">Çalışacağı hafta sonu günleri<br><span style="font-weight:400"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><span style="text-transform:capitalize">${esc(monthName())}</span><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
+    data.nurses.map((p, i) => `<tr><td class="wide"><input data-i="${i}" data-k="name" aria-label="Ad Soyad" value="${esc(p.name)}" style="width:100%;min-width:170px"></td>
+      <td data-l="Hedef saat"><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
+      <td class="days" style="white-space:nowrap" data-l="Çalışacağı hafta sonları">${(() => { const none = wks.every(d => Scheduler.dayOff(p, ym, d)); return `<button class="wk all" data-i="${i}" data-wkall="${none ? 'on' : 'off'}" title="${none ? 'Tüm hafta sonu günlerini aç' : 'Tüm hafta sonu günlerini kapat'}">${none ? 'Hepsini aç' : 'Hiçbiri'}</button>`; })()}${wks.map(d => { const on = !Scheduler.dayOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())}" style="${new Date(y, m - 1, d).getDay() === 0 ? 'margin-right:8px' : ''}">${wkLabel(d)}</button>`; }).join('')}</td>
+      ${activeShifts().map(sf => { const v = Scheduler.shiftPref(p, sf.id); return `<td data-l="${esc(sf.code)}" style="text-align:center"><button class="pref ${v}" data-i="${i}" data-shift="${sf.id}" title="${PREF[v][1]} — değiştirmek için tıklayın" aria-label="${esc(p.name)}, ${esc(sf.name)}: ${PREF[v][1]}">${PREF[v][0]}</button></td>`; }).join('')}
       <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
     : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
 }
@@ -478,15 +608,15 @@ $('#teamList').addEventListener('click', e => {
 
 /* ---------- Ayarlar ---------- */
 function renderSettings() {
-  $('#shiftList').innerHTML = `<table class="form"><tr><th>Aktif</th><th>Kısa kod</th><th>Ad</th><th>Saat</th><th>Renk</th><th>Gündüz</th><th>Gece</th><th></th></tr>` +
+  $('#shiftList').innerHTML = `<table class="form stack"><tr><th>Aktif</th><th>Kısa kod</th><th>Ad</th><th>Saat</th><th>Renk</th><th>Gündüz</th><th>Gece</th><th></th></tr>` +
     data.shifts.map((s, i) => `<tr style="${s.active === false ? 'opacity:.45' : ''}">
-      <td><input data-i="${i}" data-k="active" type="checkbox" ${s.active !== false ? 'checked' : ''} aria-label="${esc(s.name)} aktif" style="width:18px;height:18px"></td>
-      <td><input data-i="${i}" data-k="code" value="${esc(s.code)}" maxlength="3" style="width:60px"></td>
-      <td><input data-i="${i}" data-k="name" value="${esc(s.name)}"></td>
-      <td><input data-i="${i}" data-k="hours" type="number" min="1" max="24" value="${s.hours}"></td>
-      <td><input data-i="${i}" data-k="color" type="color" value="${esc(s.color)}"></td>
-      <td><input data-i="${i}" data-k="day" type="checkbox" ${s.day ? 'checked' : ''} aria-label="${esc(s.name)} gündüze sayılır" style="width:18px;height:18px"></td>
-      <td><input data-i="${i}" data-k="night" type="checkbox" ${s.night ? 'checked' : ''} aria-label="${esc(s.name)} geceye sayılır" style="width:18px;height:18px"></td>
+      <td data-l="Aktif"><input data-i="${i}" data-k="active" type="checkbox" ${s.active !== false ? 'checked' : ''} aria-label="${esc(s.name)} aktif" style="width:18px;height:18px"></td>
+      <td data-l="Kısa kod"><input data-i="${i}" data-k="code" value="${esc(s.code)}" maxlength="3" style="width:60px"></td>
+      <td class="wide"><input data-i="${i}" data-k="name" aria-label="Ad" value="${esc(s.name)}"></td>
+      <td data-l="Saat"><input data-i="${i}" data-k="hours" type="number" min="1" max="24" value="${s.hours}"></td>
+      <td data-l="Renk"><input data-i="${i}" data-k="color" type="color" value="${esc(s.color)}"></td>
+      <td data-l="Gündüz"><input data-i="${i}" data-k="day" type="checkbox" ${s.day ? 'checked' : ''} aria-label="${esc(s.name)} gündüze sayılır" style="width:18px;height:18px"></td>
+      <td data-l="Gece"><input data-i="${i}" data-k="night" type="checkbox" ${s.night ? 'checked' : ''} aria-label="${esc(s.name)} geceye sayılır" style="width:18px;height:18px"></td>
       <td><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(s.name)} sil">🗑</button></td></tr>`).join('') + '</table>';
   document.querySelectorAll('[data-need]').forEach(e => { const [k, w] = e.dataset.need.split('.'); e.value = data.need[k][w]; });
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
@@ -547,6 +677,7 @@ $('#reloadBtn').onclick = async () => {
 function render() { renderPlan(); renderTeam(); renderSettings(); }
 
 /* ---------- Başlangıç ---------- */
+if (matchMedia('(max-width: 820px), (max-height: 500px)').matches) document.querySelectorAll('details.hint').forEach(d => d.open = false);
 (async () => {
   const local = JSON.parse(localStorage.getItem(LS) || 'null');
   if (local?.dirty) { data = local.data; dirty = true; setStatus('Kaydedilmemiş değişiklik'); }
