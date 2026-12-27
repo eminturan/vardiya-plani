@@ -69,6 +69,23 @@ esnek.schedules = { '2027-01': { k0: Object.fromEntries([11, 12, 13, 14, 15, 16,
 esnek.schedules['2027-01'] = S.generate(esnek, '2027-01');
 assert(S.check(esnek, '2027-01').hours.k0 >= 208, 'izinli kişi hedefe tamamlanmalı');
 
+// Cuma ve pazartesi izinliyse aradaki hafta sonu da izin (8 Ocak 2027 cuma, 11 Ocak pazartesi)
+const izin = c => ({ ...esnek, schedules: c });
+const kopru = (c, ym) => Array.from({ length: S.daysIn(ym) }, (_, i) => i + 1).filter(d => S.leaveBridge(izin(c), esnek.nurses[0], ym, d));
+assert.deepStrictEqual(kopru({ '2027-01': { k0: { 8: 'IZ', 11: 'IZ' } } }, '2027-01'), [9, 10]);
+assert.deepStrictEqual(kopru({ '2027-01': { k0: { 8: 'IZ', 9: 'IZ', 11: 'IZ' } } }, '2027-01'), [9, 10]);
+assert.deepStrictEqual(kopru({ '2027-01': { k0: { 8: 'IZ' } } }, '2027-01'), [], 'yalnız cuma izni hafta sonunu kapatmaz');
+assert.deepStrictEqual(kopru({ '2027-01': { k0: { 7: 'IZ', 11: 'IZ' } } }, '2027-01'), [], 'cuma çalışıyorsa hafta sonu izin olmaz');
+assert.deepStrictEqual(kopru({ '2027-01': { k0: { 29: 'IZ' } }, '2027-02': { k0: { 1: 'IZ' } } }, '2027-01'), [30, 31], 'ay geçişinde de');
+const kd = izin({ '2027-01': { k0: { 8: 'IZ', 9: 'N', 11: 'IZ' } } });                  // eski vardiya da kalkmalı
+assert(S.check(kd, '2027-01').issues['k0-9'], 'izin arasına elle yazılan vardiya uyarı vermeli');
+for (let i = 0; i < 5; i++) {
+  kd.schedules['2027-01'] = S.generate(kd, '2027-01');
+  const c = kd.schedules['2027-01'].k0;
+  assert.deepStrictEqual([c[8], c[9], c[10], c[11]], ['IZ', undefined, undefined, 'IZ'], 'izin arasına vardiya yazılmamalı');
+  assert.deepStrictEqual(S.check(kd, '2027-01').issues, {});
+}
+
 // Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
 for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
 for (const ym of ['2027-01', '2027-02', '2027-03']) {

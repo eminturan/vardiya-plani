@@ -209,7 +209,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=6"></script>
+<script src="scheduler.js?v=7"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -320,8 +320,9 @@ function renderPlan() {
     const c = s[p.id] || {};
     h += `<tr><td class="name">${esc(p.name)}</td>`;
     h += days.map(d => {
-      const iss = chk.issues[p.id + '-' + d], off = !c[d] && Scheduler.dayOff(p, ym, d);
-      return `<td class="cell ${we(d)} ${c[d] === LEAVE || c[d] === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (off ? 'Çalışmak istemiyor' : ''))}">${off ? '–' : cellHtml(c[d])}</td>`;
+      const v = Scheduler.cell(data, p, ym, d), auto = !c[d] && v === LEAVE;
+      const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d);
+      return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İki izin arasındaki hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : ''))}">${off ? '–' : cellHtml(v)}</td>`;
     }).join('');
     const hr = chk.hours[p.id], t = +p.target || 0;
     h += `<td class="tot ${t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''}">${hr} / ${t}</td></tr>`;
@@ -411,10 +412,10 @@ $('#clearBtn').onclick = () => {
   changed();
 };
 $('#csvBtn').onclick = () => {
-  const n = Scheduler.daysIn(ym), s = data.schedules[ym] || {}, hrs = Scheduler.check(data, ym).hours;
+  const n = Scheduler.daysIn(ym), hrs = Scheduler.check(data, ym).hours;
   const q = v => '"' + String(v).replace(/"/g, '""') + '"';
   const rows = [['Ad Soyad', ...Array.from({ length: n }, (_, i) => i + 1), 'Toplam saat', 'Hedef']];
-  for (const p of data.nurses) rows.push([p.name, ...Array.from({ length: n }, (_, i) => { const v = (s[p.id] || {})[i + 1]; return v === LEAVE ? 'İZİN' : v === TRAVEL ? 'YOL' : shiftById(v)?.code || (Scheduler.dayOff(p, ym, i + 1) ? '–' : ''); }), hrs[p.id], p.target]);
+  for (const p of data.nurses) rows.push([p.name, ...Array.from({ length: n }, (_, i) => { const v = Scheduler.cell(data, p, ym, i + 1); return v === LEAVE ? 'İZİN' : v === TRAVEL ? 'YOL' : shiftById(v)?.code || (Scheduler.dayOff(p, ym, i + 1) ? '–' : ''); }), hrs[p.id], p.target]);
   download('vardiya-' + ym + '.csv', '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
 };
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href); }

@@ -17,6 +17,7 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 
 ## Dağıtım kuralları
 - İzinli günlere vardiya yazılmaz; yeniden dağıtımda izinler korunur.
+- İki izin gününün arasında kalan hafta sonu (ör. cuma ve pazartesi izinli) kendiliğinden izin sayılır.
 - Çalışılmak istenmeyen günlere vardiya yazılmaz; hafta sonu dahil art arda en fazla 4 gün girilebilir (ayarlanabilir).
 - Yol izni, iznin hemen öncesindeki en fazla 3 gün olabilir (ayarlanabilir).
 - Ayarlardaki saat ve üzeri vardiyadan (varsayılan 16) sonraki gün dinlenme.

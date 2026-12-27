@@ -10,7 +10,17 @@
     const [y, m] = ym.split('-').map(Number), t = new Date(y, m - 1, d);
     return { ym: t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'), d: t.getDate() };
   }
-  function cell(data, p, ym, d) { const t = norm(ym, d); return ((data.schedules[t.ym] || {})[p.id] || {})[t.d]; }
+  function stored(data, p, ym, d) { const t = norm(ym, d); return ((data.schedules[t.ym] || {})[p.id] || {})[t.d]; }
+  // İki izin gününün arasında kalan hafta sonu (ör. cuma ve pazartesi izinli) kendiliğinden izin sayılır
+  function leaveBridge(data, p, ym, d) {
+    if (!isWeekend(ym, d)) return false;
+    return [-1, 1].every(step => {
+      let x = d + step;
+      while (isWeekend(ym, x) && stored(data, p, ym, x) !== LEAVE) x += step;
+      return stored(data, p, ym, x) === LEAVE;
+    });
+  }
+  function cell(data, p, ym, d) { return stored(data, p, ym, d) || (leaveBridge(data, p, ym, d) ? LEAVE : undefined); }
   // Kişi bu gün çalışmak istemiyor mu (hafta sonu seçimleri dahil)
   function dayOff(p, ym, d) { const t = norm(ym, d); return ((p.offDays || {})[t.ym] || []).includes(t.d); }
   // d gününü içeren kesintisiz "çalışmak istemiyor" günlerinin sayısı; izinli günler sayılmaz
@@ -100,6 +110,7 @@
       const cells = {}, target = +p.target || 0;
       for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) cells[d] = v;
       const days = [];
+      for (let d = 1; d <= n; d++) if (!cells[d] && leaveBridge(data, p, ym, d)) cells[d] = LEAVE;
       for (let d = 1; d <= n; d++) {
         const ids = usable[d].filter(id => shiftPref(p, id) !== 'no');
         if (!cells[d] && !dayOff(p, ym, d) && ids.length) days.push({ d, ids });
@@ -155,7 +166,7 @@
       const delta = ok ? cost(ds, qs) - before : Infinity;
       if (delta > 0 && rnd() >= Math.exp(-delta / T)) undo.reverse().forEach(c => put(...c));
     }
-    for (const q of people) for (let d = 1; d <= n; d++) if (q.cells[d]) out[q.p.id][d] = q.cells[d];
+    for (const q of people) for (let d = 1; d <= n; d++) if (sh[q.cells[d]]) out[q.p.id][d] = q.cells[d];
     return { out, score: cost(Object.keys(usable), people) };
   }
 
@@ -177,7 +188,8 @@
         if (!sh[c[d]]) continue;
         hours[p.id] += sh[c[d]].hours;
         const prev = sh[c[d - 1]];
-        if (dayOff(p, ym, d)) issues[p.id + '-' + d] = 'Bu gün çalışmak istemiyor';
+        if (leaveBridge(data, p, ym, d)) issues[p.id + '-' + d] = 'İki izin arasındaki hafta sonu, izinli sayılır';
+        else if (dayOff(p, ym, d)) issues[p.id + '-' + d] = 'Bu gün çalışmak istemiyor';
         else if (shiftPref(p, c[d]) === 'no') issues[p.id + '-' + d] = `${sh[c[d]].name} vardiyasında çalışmıyor`;
         else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `${prev.hours} saatlik vardiya sonrası dinlenme yok`;
         else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `${data.rules.maxConsecutive} günden fazla art arda çalışma`;
@@ -186,6 +198,6 @@
     return { missing, issues, hours };
   }
 
-  const api = { LEAVE, TRAVEL, PERIODS, shiftPref, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
+  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);
