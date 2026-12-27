@@ -12,11 +12,13 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 
 ## Kullanım
 1. **Ekip**: hemşireleri ve aylık hedef saatlerini ekleyin.
-2. **Ayarlar**: vardiya türlerini (yarım/tam/12/16/24 saat…) ve her gün kaç kişi gerektiğini ayarlayın.
-3. **Çizelge**: ayı seçin → izinli günlere tıklayıp **İzin** seçin → **Otomatik Dağıt** → gerekirse hücreye tıklayıp elle düzeltin → **Kaydet**.
+2. **Ayarlar**: vardiya türlerini (varsayılan 8/16/24 saat) ve her gün kaç kişi gerektiğini ayarlayın.
+3. **Çizelge**: ayı seçin → günlere tıklayıp **İzin**, **Yol izni** veya **Çalışmak istemiyor** seçin (hafta sonları **Ekip**'ten de gün gün kapatılabilir) → **Otomatik Dağıt** → gerekirse hücreye tıklayıp elle düzeltin → **Kaydet**.
 
 ## Dağıtım kuralları
 - İzinli günlere vardiya yazılmaz; yeniden dağıtımda izinler korunur.
+- Çalışılmak istenmeyen günlere vardiya yazılmaz; hafta sonu dahil art arda en fazla 4 gün girilebilir (ayarlanabilir).
+- Yol izni, iznin hemen öncesindeki en fazla 3 gün olabilir (ayarlanabilir).
 - Ayarlardaki saat ve üzeri vardiyadan (varsayılan 16) sonraki gün dinlenme.
 - Art arda en fazla N gün çalışma (varsayılan 5).
 - Uzun vardiyalar önce yerleşir; her vardiya, hedef saatine göre en az yüklü hemşireye verilir, eşitlikte rastgele seçilir.

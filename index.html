@@ -124,7 +124,7 @@
       </div>
       <h2 class="hide" id="printTitle"></h2>
       <div class="legend" id="legend"></div>
-      <p class="hint noprint">Hücreye tıklayıp vardiya ya da <b>İzin</b> seçin. Önce izinleri girin, sonra <b>Otomatik Dağıt</b>'a basın; izinler korunur, kalan günler dengeli şekilde dağıtılır.</p>
+      <p class="hint noprint">Hücreye tıklayıp vardiya, <b>İzin</b>, <b>Yol izni</b> ya da <b>Çalışmak istemiyor</b> seçin. Önce bunları girin, sonra <b>Otomatik Dağıt</b>'a basın; izinler ve istekler korunur, kalan günler dengeli şekilde dağıtılır.</p>
       <div id="gridWrap"></div>
       <div class="warn" id="warn"></div>
     </div>
@@ -134,7 +134,7 @@
   <section id="tab-team" class="hide">
     <div class="card">
       <h2>Ekip</h2>
-      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat). Hafta sonu düğmelerinde mavi olanlar kişinin o ay çalışacağı hafta sonlarıdır; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
+      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat). Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
         <label>Aylık hedef saat<input name="target" type="number" min="0" value="160"></label>
@@ -148,7 +148,7 @@
   <section id="tab-settings" class="hide">
     <div class="card">
       <h2>Vardiya türleri</h2>
-      <p class="hint">Yarım / tam gün ve özel saatli vardiyalar. "Günlük ihtiyaç" o vardiyada her gün kaç hemşire gerektiğidir. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</p>
+      <p class="hint">8 saat: gündüz. 16 saat: mesai bitiminden ertesi sabaha kadar. 24 saat: sabahtan ertesi sabaha kadar. "Günlük ihtiyaç" o vardiyada her gün kaç hemşire gerektiğidir. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</p>
       <div id="shiftList"></div>
       <button class="btn" id="addShift" style="margin-top:10px">+ Vardiya türü ekle</button>
     </div>
@@ -157,6 +157,8 @@
       <div class="row">
         <label>Bu saat ve üzeri vardiyadan sonra 1 gün dinlenme<input type="number" min="1" id="restAfter"></label>
         <label>Art arda en fazla çalışma günü<input type="number" min="1" id="maxCons"></label>
+        <label>Art arda en fazla istenmeyen gün (hafta sonu dahil)<input type="number" min="1" id="maxOff"></label>
+        <label>İzinden önce en fazla yol izni günü<input type="number" min="1" id="maxTravel"></label>
       </div>
     </div>
     <div class="card">
@@ -184,21 +186,22 @@
 <div id="pop" role="menu"></div>
 <div id="toast"></div>
 
-<script src="scheduler.js"></script>
+<!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
+<script src="scheduler.js?v=2"></script>
 <script>
-const LS = 'hv-data', LS_GH = 'hv-github', LEAVE = Scheduler.LEAVE;
+const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
   nurses: [],
   shifts: [
-    { id: 'T',   code: 'T',  name: 'Tam gün',       hours: 8,  color: '#2563eb', weekday: 2, weekend: 1 },
-    { id: 'Y',   code: 'Y',  name: 'Yarım gün',     hours: 4,  color: '#16a34a', weekday: 1, weekend: 0 },
-    { id: 'S12', code: '12', name: '12 saat',       hours: 12, color: '#d97706', weekday: 0, weekend: 0 },
-    { id: 'S16', code: '16', name: '16 saat',       hours: 16, color: '#ea580c', weekday: 0, weekend: 0 },
+    { id: 'T',   code: '8',  name: 'Gündüz',        hours: 8,  color: '#2563eb', weekday: 2, weekend: 1 },
+    { id: 'S16', code: '16', name: 'Gece',          hours: 16, color: '#ea580c', weekday: 0, weekend: 0 },
     { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', weekday: 1, weekend: 1 },
   ],
-  rules: { restAfter: 16, maxConsecutive: 5 },
+  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3 },
   schedules: {},
 };
+// Eski kayıtlarda bulunmayan ayarları tamamlar
+const normalize = d => Scheduler.migrate({ ...structuredClone(DEFAULT), ...d, rules: { ...DEFAULT.rules, ...d.rules } });
 let data, dirty = false;
 let ym = new Date().toISOString().slice(0, 7);
 const $ = s => document.querySelector(s);
@@ -207,7 +210,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const shiftById = id => data.shifts.find(s => s.id === id);
 const activeShifts = () => data.shifts.filter(s => s.active !== false);
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2500); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500); }
 function setStatus(txt) { $('#statusText').textContent = txt; $('#status').classList.toggle('dirty', dirty); }
 function changed() { dirty = true; localStorage.setItem(LS, JSON.stringify({ data, dirty })); setStatus('Kaydedilmemiş değişiklik'); render(); }
 window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
@@ -269,6 +272,7 @@ $('#nextM').onclick = () => moveMonth(1);
 
 function cellHtml(v) {
   if (v === LEAVE) return 'İZ';
+  if (v === TRAVEL) return 'YOL';
   const s = shiftById(v);
   return s ? `<span class="chip" style="background:${esc(s.color)}">${esc(s.code)}</span>` : '';
 }
@@ -276,7 +280,7 @@ function cellHtml(v) {
 function renderPlan() {
   $('#monthLbl').textContent = $('#printTitle').textContent = monthName();
   $('#legend').innerHTML = activeShifts().map(s => `<span>${cellHtml(s.id)} ${esc(s.name)} · ${s.hours} sa</span>`).join('') +
-    '<span><span class="chip leave">İZ</span> İzin</span>';
+    '<span><span class="chip leave">İZ</span> İzin</span><span><span class="chip leave">YOL</span> Yol izni</span><span><b style="color:#94a3b8">–</b> Çalışmak istemiyor</span>';
   if (!data.nurses.length) {
     $('#gridWrap').innerHTML = `<div class="empty">Henüz ekipte kimse yok.<br><br><button class="btn pri" onclick="showTab('team')">+ Hemşire ekle</button></div>`;
     $('#warn').textContent = ''; return;
@@ -293,8 +297,8 @@ function renderPlan() {
     const c = s[p.id] || {};
     h += `<tr><td class="name">${esc(p.name)}</td>`;
     h += days.map(d => {
-      const iss = chk.issues[p.id + '-' + d], off = !c[d] && Scheduler.weekendOff(p, ym, d);
-      return `<td class="cell ${we(d)} ${c[d] === LEAVE ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (off ? 'Bu hafta sonu çalışmıyor' : ''))}">${off ? '–' : cellHtml(c[d])}</td>`;
+      const iss = chk.issues[p.id + '-' + d], off = !c[d] && Scheduler.dayOff(p, ym, d);
+      return `<td class="cell ${we(d)} ${c[d] === LEAVE || c[d] === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (off ? 'Çalışmak istemiyor' : ''))}">${off ? '–' : cellHtml(c[d])}</td>`;
     }).join('');
     const hr = chk.hours[p.id], t = +p.target || 0;
     h += `<td class="tot ${t && hr > t ? 'over' : t && hr < t - 8 ? 'under' : ''}">${hr} / ${t}</td></tr>`;
@@ -323,23 +327,45 @@ function openPop(td) {
   const p = data.nurses.find(x => x.id === td.dataset.n);
   pop.innerHTML = `<div class="ttl">${esc(p.name)} · ${td.dataset.d} ${esc(monthName())}</div>` +
     activeShifts().map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span style="margin-left:auto;color:var(--mute)">${s.hours} sa</span></button>`).join('') +
-    `<button data-v="${LEAVE}"><span class="chip leave">İZ</span> İzin</button><button data-v="">✕ Boş bırak</button>`;
+    `<button data-v="${LEAVE}"><span class="chip leave">İZ</span> İzin</button>
+     <button data-v="${TRAVEL}"><span class="chip leave">YOL</span> Yol izni (bu günden izne kadar)</button>
+     <button data-v="OFF"><span class="chip" style="color:#94a3b8">–</span> Çalışmak istemiyor</button><button data-v="">✕ Boş bırak</button>`;
   const r = td.getBoundingClientRect();
   pop.style.display = 'block';
   pop.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - pop.offsetWidth - 10) + 'px';
   pop.style.top = (r.bottom + scrollY + pop.offsetHeight > scrollY + innerHeight ? r.top + scrollY - pop.offsetHeight - 4 : r.bottom + scrollY + 4) + 'px';
   pop.querySelector('button').focus();
 }
+const cellsOf = (m, id) => { const s = data.schedules[m] = data.schedules[m] || {}; return s[id] = s[id] || {}; };
+// Günleri "çalışmak istemiyor" yapar/kaldırır; art arda sınırı aşılırsa değiştirmez, false döner
+function setOff(p, days, off) {
+  const od = p.offDays = p.offDays || {}, old = od[ym] || [];
+  od[ym] = off ? [...new Set([...old, ...days])] : old.filter(d => !days.includes(d));
+  if (off && days.some(d => Scheduler.offRun(data, p, ym, d) > data.rules.maxOff)) {
+    od[ym] = old; toast(`Hafta sonu dahil art arda en fazla ${data.rules.maxOff} gün çalışmama isteği girilebilir`); return false;
+  }
+  return true;
+}
+// Seçilen günden iznin başlangıcına kadar olan günleri yol izni yapar
+function setTravel(p, d) {
+  const start = Scheduler.leaveAfter(data, p, ym, d);
+  if (!start) { toast(`Yol izni, izinden önceki en fazla ${data.rules.maxTravel} güne yazılabilir. Önce izni girin.`); return false; }
+  for (let x = d; x < start; x++) { const t = Scheduler.norm(ym, x); cellsOf(t.ym, p.id)[t.d] = TRAVEL; }
+  return true;
+}
 function closePop() { pop.style.display = 'none'; popTarget?.focus(); popTarget = null; }
 $('#gridWrap').addEventListener('click', e => { const td = e.target.closest('td.cell'); if (td) openPop(td); });
 $('#gridWrap').addEventListener('keydown', e => { const td = e.target.closest('td.cell'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPop(td); } });
 pop.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  const { n, d } = popTarget.dataset;
-  const s = data.schedules[ym] = data.schedules[ym] || {};
-  const c = s[n] = s[n] || {};
-  if (b.dataset.v) c[d] = b.dataset.v; else delete c[d];
-  closePop(); changed();
+  const { n } = popTarget.dataset, d = +popTarget.dataset.d, v = b.dataset.v;
+  const p = data.nurses.find(x => x.id === n), c = cellsOf(ym, n), old = c[d];
+  closePop();
+  if (v === TRAVEL) { if (!setTravel(p, d)) return; }
+  else if (v === 'OFF') { delete c[d]; if (!setOff(p, [d], true)) { if (old) c[d] = old; return; } }
+  else if (v) c[d] = v;
+  else { delete c[d]; setOff(p, [d], false); }
+  changed();
   document.querySelector(`td.cell[data-n="${n}"][data-d="${d}"]`)?.focus();
 });
 document.addEventListener('click', e => { if (popTarget && !pop.contains(e.target) && !e.target.closest('td.cell')) closePop(); });
@@ -347,34 +373,35 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && popTarget)
 
 $('#autoBtn').onclick = () => {
   if (!data.nurses.length) return showTab('team');
-  const has = Object.values(data.schedules[ym] || {}).some(c => Object.values(c).some(v => v !== LEAVE));
-  if (has && !confirm('Bu aydaki vardiyalar yeniden dağıtılacak (izinler korunur). Devam edilsin mi?')) return;
+  const has = Object.values(data.schedules[ym] || {}).some(c => Object.values(c).some(v => shiftById(v)));
+  if (has && !confirm('Bu aydaki vardiyalar yeniden dağıtılacak (izinler ve istenmeyen günler korunur). Devam edilsin mi?')) return;
   data.schedules[ym] = Scheduler.generate(data, ym);
   changed(); toast('Dağıtım tamamlandı');
 };
 $('#clearBtn').onclick = () => {
-  if (!confirm('Bu aydaki tüm vardiyalar ve izinler silinsin mi?')) return;
+  if (!confirm('Bu aydaki tüm vardiyalar, izinler ve çalışılmak istenmeyen günler (hafta sonu seçimleri dahil) silinsin mi?')) return;
   delete data.schedules[ym];
+  for (const p of data.nurses) if (p.offDays) delete p.offDays[ym];
   changed();
 };
 $('#csvBtn').onclick = () => {
   const n = Scheduler.daysIn(ym), s = data.schedules[ym] || {}, hrs = Scheduler.check(data, ym).hours;
   const q = v => '"' + String(v).replace(/"/g, '""') + '"';
   const rows = [['Ad Soyad', ...Array.from({ length: n }, (_, i) => i + 1), 'Toplam saat', 'Hedef']];
-  for (const p of data.nurses) rows.push([p.name, ...Array.from({ length: n }, (_, i) => { const v = (s[p.id] || {})[i + 1]; return v === LEAVE ? 'İZİN' : shiftById(v)?.code || ''; }), hrs[p.id], p.target]);
+  for (const p of data.nurses) rows.push([p.name, ...Array.from({ length: n }, (_, i) => { const v = (s[p.id] || {})[i + 1]; return v === LEAVE ? 'İZİN' : v === TRAVEL ? 'YOL' : shiftById(v)?.code || (Scheduler.dayOff(p, ym, i + 1) ? '–' : ''); }), hrs[p.id], p.target]);
   download('vardiya-' + ym + '.csv', '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
 };
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
 
 /* ---------- Ekip ---------- */
 function renderTeam() {
-  const n = Scheduler.daysIn(ym), wks = Scheduler.weekends(ym);
-  const wkLabel = d => d + (d + 1 <= n && Scheduler.isWeekend(ym, d + 1) && Scheduler.weekendKey(ym, d + 1) === d ? '-' + (d + 1) : '');
+  const wks = Scheduler.weekendDays(ym), [y, m] = ym.split('-').map(Number);
+  const wkLabel = d => d + ' ' + new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
   $('#teamList').innerHTML = data.nurses.length ? `<table class="form"><tr><th>Ad Soyad</th><th>Aylık hedef saat</th>
-    <th style="white-space:nowrap">Çalışacağı hafta sonları<br><span style="font-weight:400"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><span style="text-transform:capitalize">${esc(monthName())}</span><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
+    <th style="white-space:nowrap">Çalışacağı hafta sonu günleri<br><span style="font-weight:400"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><span style="text-transform:capitalize">${esc(monthName())}</span><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
     data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%;min-width:170px"></td>
       <td><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
-      <td style="white-space:nowrap">${(() => { const none = wks.every(d => Scheduler.weekendOff(p, ym, d)); return `<button class="wk all" data-i="${i}" data-wkall="${none ? 'on' : 'off'}" title="${none ? 'Tüm hafta sonlarını aç' : 'Tüm hafta sonlarını kapat'}">${none ? 'Hepsini aç' : 'Hiçbiri'}</button>`; })()}${wks.map(d => { const on = !Scheduler.weekendOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())} hafta sonu">${wkLabel(d)}</button>`; }).join('')}</td>
+      <td style="white-space:nowrap">${(() => { const none = wks.every(d => Scheduler.dayOff(p, ym, d)); return `<button class="wk all" data-i="${i}" data-wkall="${none ? 'on' : 'off'}" title="${none ? 'Tüm hafta sonu günlerini aç' : 'Tüm hafta sonu günlerini kapat'}">${none ? 'Hepsini aç' : 'Hiçbiri'}</button>`; })()}${wks.map(d => { const on = !Scheduler.dayOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())}" style="${new Date(y, m - 1, d).getDay() === 0 ? 'margin-right:8px' : ''}">${wkLabel(d)}</button>`; }).join('')}</td>
       ${activeShifts().map(sf => `<td style="text-align:center"><input data-i="${i}" data-shift="${sf.id}" type="checkbox" ${(p.noShifts || []).includes(sf.id) ? '' : 'checked'} aria-label="${esc(p.name)} ${esc(sf.name)} çalışabilir" style="width:18px;height:18px"></td>`).join('')}
       <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
     : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
@@ -391,15 +418,10 @@ $('#teamList').addEventListener('change', e => {
 $('#teamList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.mv) return moveMonth(+b.dataset.mv);
-  if (b.dataset.wkall) {
-    const p = data.nurses[b.dataset.i], ow = p.offWeekends = p.offWeekends || {};
-    ow[ym] = b.dataset.wkall === 'off' ? Scheduler.weekends(ym) : [];
-    return changed();
-  }
-  if (b.dataset.wk) {
-    const p = data.nurses[b.dataset.i], k = +b.dataset.wk, ow = p.offWeekends = p.offWeekends || {};
-    ow[ym] = (ow[ym] || []).includes(k) ? ow[ym].filter(x => x !== k) : [...(ow[ym] || []), k];
-    return changed();
+  if (b.dataset.wkall || b.dataset.wk) {
+    const p = data.nurses[b.dataset.i], days = b.dataset.wk ? [+b.dataset.wk] : Scheduler.weekendDays(ym);
+    const off = b.dataset.wk ? b.getAttribute('aria-pressed') === 'true' : b.dataset.wkall === 'off';
+    return setOff(p, days, off) && changed();
   }
   const i = b.dataset.del; if (i === undefined) return;
   const p = data.nurses[i];
@@ -421,6 +443,7 @@ function renderSettings() {
       <td><input data-i="${i}" data-k="weekend" type="number" min="0" value="${s.weekend}"></td>
       <td><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(s.name)} sil">🗑</button></td></tr>`).join('') + '</table>';
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
+  $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
   const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').value = g.branch; $('#ghToken').value = g.token;
 }
 $('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
@@ -435,13 +458,15 @@ $('#shiftList').addEventListener('click', e => {
 $('#addShift').onclick = () => { data.shifts.push({ id: uid(), code: 'Y', name: 'Yeni vardiya', hours: 8, color: '#7c3aed', weekday: 0, weekend: 0 }); changed(); };
 $('#restAfter').onchange = e => { data.rules.restAfter = +e.target.value || 24; changed(); };
 $('#maxCons').onchange = e => { data.rules.maxConsecutive = +e.target.value || 5; changed(); };
+$('#maxOff').onchange = e => { data.rules.maxOff = +e.target.value || 4; changed(); };
+$('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
 $('#ghSaveCfg').onclick = () => {
   localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), branch: $('#ghBranch').value.trim() || 'main', token: $('#ghToken').value.trim() }));
   toast('GitHub ayarları bu tarayıcıya kaydedildi');
 };
 $('#exportJson').onclick = () => download('vardiya-yedek.json', JSON.stringify(data, null, 1), 'application/json');
 $('#importJson').onchange = async e => {
-  try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.nurses) || !Array.isArray(d.shifts)) throw 0; data = { ...structuredClone(DEFAULT), ...d }; changed(); toast('Yedek yüklendi'); }
+  try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.nurses) || !Array.isArray(d.shifts)) throw 0; data = normalize(d); changed(); toast('Yedek yüklendi'); }
   catch { alert('Geçersiz yedek dosyası'); }
   e.target.value = '';
 };
@@ -457,7 +482,7 @@ function render() { renderPlan(); renderTeam(); renderSettings(); }
     try { data = await loadRemote(); setStatus('Yüklendi'); }
     catch { data = local?.data || structuredClone(DEFAULT); setStatus(local ? 'Yerel kopya' : 'Yeni plan'); }
   }
-  data = { ...structuredClone(DEFAULT), ...data };
+  data = normalize(data);
   render();
 })();
 </script>
