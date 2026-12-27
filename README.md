@@ -8,7 +8,7 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
    Birkaç dakika sonra sayfa `https://KULLANICI.github.io/vardiya/` adresinde açılır.
 3. Düzenleyecek kişi için token: GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate**.
    *Repository access:* yalnızca bu depo · *Permissions → Contents:* **Read and write**.
-4. Sayfada **Ayarlar → GitHub kayıt ayarları** bölümüne token'ı yapıştırıp **Ayarları kaydet**'e basın (kullanıcı/depo adı otomatik dolar).
+4. Sayfada **Ayarlar → GitHub kayıt ayarları** bölümüne token'ı yapıştırıp **Bağlantıyı bu tarayıcıya kaydet**'e basın (kullanıcı/depo adı otomatik dolar).
 
 ## Kullanım
 1. **Ekip**: hemşireleri ve aylık hedef saatlerini ekleyin.
@@ -34,7 +34,7 @@ Telefonda sekmeler ekranın altındadır; temizleme, Excel ve yazdırma **⋯** 
 - Dinlenme, art arda çalışma ve boşluk kuralları ay geçişinde de işler; bunun için ayları sırayla dağıtın.
 - Ekip'te her vardiya türü kişiye göre ✓ (çalışır), gerekirse (yalnızca saatini tamamlamak ya da boşluk doldurmak için) veya ✕ (yazılmaz) seçilir.
 - Ayarlar'da her ay için 24 çalışanların (Ekip'te 24'ü ✓ olanlar) kaç kere 16, kaç kere 8 tutacağı girilebilir; boş bırakılan tür yalnızca gerektiği kadar yazılır. Tutmayan sayı uyarı verir.
-- Karşılanamayan günler ve kural ihlalleri kırmızıyla gösterilir.
+- Karşılanamayan günler ve kural ihlalleri kırmızıyla gösterilir. Çizelgenin üstünde ayın durumu tek satırda yazar; altında hangi kişide, hangi günde, neden olduğu ve ne yapılabileceği listelenir.
 
 Not: Planı herkes linkten görebilir; değiştirip kaydetmek için token gerekir. Token yalnızca o tarayıcıda saklanır.
 

@@ -31,6 +31,9 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
   .card h2 { margin: 0 0 4px; font-size: 16px; }
   .hint { color: var(--mute); font-size: 13px; margin: 0 0 14px; }
+  .hint b { color: var(--ink); }
+  .hint ol, .hint ul { margin: 6px 0 0; padding-left: 20px; } .hint li { margin-bottom: 4px; }
+  .hint > summary { cursor: pointer; color: var(--pri); }
   .month { display: flex; align-items: center; gap: 6px; }
   .month b { min-width: 130px; text-align: center; font-size: 16px; text-transform: capitalize; }
   input, select { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); }
@@ -96,8 +99,13 @@
   td.tot { position: sticky; right: 0; background: var(--card); min-width: 90px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
   td.tot.over { color: var(--bad); } td.tot.under { color: #b45309; }
   tfoot td { font-size: 11px; color: var(--mute); }
-  .warn { margin-top: 12px; background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
-  .warn:empty { display: none; }
+  /* Bilgi kutuları: mavi bilgi, yeşil tamam, kırmızı uyarı */
+  .msg { background: #eff6ff; color: #1e3a8a; border-radius: 8px; padding: 9px 14px; margin-bottom: 10px; font-size: 13px; }
+  .msg.good { background: #f0fdf4; color: #166534; } .msg.bad { background: var(--bad-bg); color: #b91c1c; }
+  .msg:empty { display: none; }
+  .msg .tip { display: block; margin-top: 3px; color: var(--ink); }
+  .msg button { border: 0; background: none; padding: 0 4px; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
+  #warn { margin-top: 12px; scroll-margin-top: 80px; }
 
   #pop { position: absolute; z-index: 50; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0003; padding: 6px; display: none; min-width: 180px; }
   #pop.open { display: block; }
@@ -111,7 +119,7 @@
   #toast.show { opacity: 1; }
   .hide { display: none !important; }
   #more { display: contents; }
-  #moreBtn, details.hint > summary { display: none; }
+  #moreBtn { display: none; }
 
   /* Telefon ve dik tablet; ikinci koşul yan çevrilmiş telefon */
   @media screen and (max-width: 820px), screen and (max-height: 500px) {
@@ -138,7 +146,8 @@
     #moreBtn { display: block; min-width: 52px; }
     #more { display: none; width: 100%; grid-template-columns: 1fr 1fr; gap: 8px; }
     #more.open { display: grid; }
-    details.hint > summary { display: list-item; cursor: pointer; padding: 6px 0; color: var(--pri); }
+    .hint > summary { padding: 6px 0; }
+    .msg button { min-height: 32px; }
 
     /* Çizelge önce, açıklamalar altta */
     #tab-plan .card { display: flex; flex-direction: column; }
@@ -192,7 +201,7 @@
   }
 
   @media print {
-    header, .noprint, .warn { display: none !important; }
+    header, .noprint, .msg { display: none !important; }
     main { padding: 0; } .card { border: 0; padding: 0; }
     .scroll { max-height: none; overflow: visible; border: 0; }
     table.grid { font-size: 9px; } table.grid th, table.grid td { min-width: 0; height: 20px; }
@@ -219,6 +228,7 @@
 </header>
 
 <main>
+  <div class="msg" id="note"></div>
   <!-- ÇİZELGE -->
   <section id="tab-plan">
     <div class="card">
@@ -240,9 +250,24 @@
       </div>
       <h2 class="hide" id="printTitle"></h2>
       <div class="legend" id="legend"></div>
-      <details class="hint noprint" open><summary>Nasıl kullanılır?</summary>Hücreye tıklayıp vardiya, <b>İzin</b>, <b>Yol izni</b> ya da <b>Çalışmak istemiyor</b> seçin. İsme tıklayınca kişinin aylık takvimi açılır. Önce bunları girin, sonra <b>Otomatik Dağıt</b>'a basın; izinler ve istekler korunur, kalan günler dengeli şekilde dağıtılır.</details>
+      <details class="hint noprint"><summary>Nasıl kullanılır?</summary>
+        <ol>
+          <li><b>İzinleri girin:</b> hücreye dokunup <b>İzin</b>, <b>Yol izni</b> ya da <b>Çalışmak istemiyor</b> seçin.</li>
+          <li><b>Otomatik Dağıt</b>'a basın. Girdikleriniz korunur, kalan günlere vardiya yazılır. Sonucu beğenmezseniz yeniden basın, her seferinde farklı çıkar.</li>
+          <li><b>Düzeltin:</b> istediğiniz hücreye dokunup vardiyayı elle değiştirin.</li>
+          <li><b>Kaydet</b>'e basın. Basmazsanız değişiklikler yalnızca bu tarayıcıda kalır, başkaları göremez.</li>
+        </ol>
+        <p style="margin:8px 0 0"><b>İpuçları</b></p>
+        <ul>
+          <li>İsme dokununca o kişinin aylık takvimi açılır.</li>
+          <li>Ayları sırayla dağıtın: ay başındaki dinlenme, önceki ayın son günlerine göre hesaplanır.</li>
+          <li><b>Kırmızı çerçeveli hücre</b> kurala uymuyor, dokununca nedeni yazar. <b>Kırmızı günde</b> kişi sayısı eksik ya da fazla.</li>
+          <li><b>Saat</b> turuncuysa kişi hedefinin altında, kırmızıysa izin verilen saatin üstündedir.</li>
+        </ul>
+      </details>
+      <div class="msg" id="info"></div>
       <div id="gridWrap"></div>
-      <div class="warn" id="warn"></div>
+      <div id="warn"></div>
     </div>
   </section>
 
@@ -250,7 +275,13 @@
   <section id="tab-team" class="hide">
     <div class="card">
       <h2>Ekip</h2>
-      <details class="hint" open><summary>Nasıl kullanılır?</summary>Aylık hedef saat, kişinin o ay en az çalışacağı saattir. Vardiyaların dolması için gerekirse Ayarlar'daki fazla saat kadar üstüne çıkılır. Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya düğmelerine tıklayarak seçin: <b>✓</b> çalışır, <b>gerekirse</b> yalnızca saatini tamamlamak ya da boşluk doldurmak için yazılır, <b>✕</b> hiç yazılmaz.</details>
+      <details class="hint" open><summary>Nasıl kullanılır?</summary>
+        <ul>
+          <li><b>Aylık hedef saat:</b> kişinin o ay doldurması istenen saat. Boş vardiya kalmasın diye Ayarlar'daki sınır kadar aşılabilir.</li>
+          <li><b>Hafta sonu günleri:</b> mavi gün çalışabilir, üstü çizili gün çalışmaz. Dokununca değişir, her ay ayrı seçilir. Hafta içi istenmeyen günler Çizelge'den girilir.</li>
+          <li><b>Vardiya düğmeleri:</b> <b>✓</b> çalışır, <b>gerekirse</b> yalnızca saatini tamamlamak ya da boşluk doldurmak için yazılır, <b>✕</b> hiç yazılmaz.</li>
+        </ul>
+        Buradaki değişiklikler hazır çizelgeyi değiştirmez, sonraki Otomatik Dağıt'ta uygulanır.</details>
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
         <label>Aylık hedef saat<input name="target" type="number" min="0" value="208"></label>
@@ -264,13 +295,18 @@
   <section id="tab-settings" class="hide">
     <div class="card">
       <h2>Vardiya türleri</h2>
-      <details class="hint" open><summary>Nasıl kullanılır?</summary>Gündüz ve Gece kutuları, o vardiyada çalışanın hangi dönemde sayılacağını gösterir: 8 saat gündüze, 16 saat (mesai bitiminden sabaha) geceye, 24 saat ikisine de sayılır. Kullanılmayan türün "Aktif" kutusunu kaldırın: dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları korunur.</details>
+      <details class="hint" open><summary>Nasıl kullanılır?</summary>
+        <ul>
+          <li><b>Gündüz / Gece:</b> o vardiyada çalışan kişi hangi döneme sayılsın? 8 saat gündüze, 16 saat (mesai bitiminden sabaha) geceye, 24 saat ikisine de sayılır.</li>
+          <li><b>Aktif:</b> kullanmadığınız türün işaretini kaldırın. Dağıtımda ve seçim menüsünde çıkmaz, eski çizelgelerdeki kayıtları kalır.</li>
+          <li><b>🗑 Sil:</b> türü eski çizelgelerden de siler.</li>
+        </ul></details>
       <div id="shiftList"></div>
       <button class="btn" id="addShift" style="margin-top:10px">+ Vardiya türü ekle</button>
     </div>
     <div class="card">
       <h2>Günlük ihtiyaç</h2>
-      <p class="hint">Aynı anda tam kaç kişi çalışmalı. Otomatik Dağıt bu sayıyı <b>aşmaz</b>. 24 saat çalışan hem gündüze hem geceye sayılır.</p>
+      <p class="hint">Her gündüz ve her gece kaç kişi çalışsın? Otomatik Dağıt bu sayıyı doldurmaya çalışır ve <b>hiç aşmaz</b>. 24 saat çalışan kişi hem gündüze hem geceye sayılır.</p>
       <table class="form" id="needTable" style="max-width:480px">
           <tr><th></th><th>Hafta içi</th><th>Hafta sonu</th></tr>
           <tr><td><b>Gündüz</b></td><td><input type="number" min="0" data-need="day.weekday" aria-label="Gündüz hafta içi"> kişi</td><td><input type="number" min="0" data-need="day.weekend" aria-label="Gündüz hafta sonu"> kişi</td></tr>
@@ -279,32 +315,38 @@
     </div>
     <div class="card">
       <h2>Kurallar</h2>
+      <p class="hint">Değişiklikler hazır çizelgeyi değiştirmez, sonraki <b>Otomatik Dağıt</b>'ta uygulanır. Kişi sayısı yetmezse bazı kurallar tutmayabilir; o hücreler Çizelge'de kırmızı çerçeveyle gösterilir.</p>
       <div class="rules">
-        <label><span><b>Hedefin üstüne çıkma</b><small>Vardiyaların dolması için kişi aylık hedefini en fazla bu kadar aşabilir (208 + 8 = 216).</small></span><span class="val"><input type="number" min="0" id="maxExtra"> saat</span></label>
-        <label><span><b>Nöbet sonrası dinlenme</b><small>Bu saat ve üzeri çalışan kişiye ertesi gün vardiya yazılmaz.</small></span><span class="val"><input type="number" min="1" id="restAfter"> saat</span></label>
+        <label><span><b>Hedefin üstüne çıkma</b><small>Boş vardiya kalmasın diye kişi aylık hedefini en fazla bu kadar aşabilir. Örnek: hedef 208, sınır 8 ise en çok 216 saat.</small></span><span class="val"><input type="number" min="0" id="maxExtra"> saat</span></label>
+        <label><span><b>Nöbet sonrası dinlenme</b><small>Bu saat ve üzeri bir vardiyanın ertesi günü boş bırakılır. Örnek: 16 yazılırsa hem 16 hem 24 saatten sonra dinlenilir.</small></span><span class="val"><input type="number" min="1" id="restAfter"> saat</span></label>
         <label><span><b>Art arda çalışma</b><small>Bir kişi üst üste en fazla bu kadar gün çalışır.</small></span><span class="val"><input type="number" min="1" id="maxCons"> gün</span></label>
-        <label><span><b>Vardiyalar arası boşluk</b><small>Bir kişi iki vardiya arasında en fazla bu kadar gün boş kalır; izin günleri sayılmaz.</small></span><span class="val"><input type="number" min="1" id="maxGap"> gün</span></label>
+        <label><span><b>Vardiyalar arası boşluk</b><small>Bir kişi iki vardiya arasında en fazla bu kadar gün boş kalır. İzin günleri boşluk sayılmaz.</small></span><span class="val"><input type="number" min="1" id="maxGap"> gün</span></label>
         <label><span><b>Art arda istenmeyen gün</b><small>Üst üste en fazla bu kadar gün “çalışmak istemiyor” girilebilir, hafta sonu dahil.</small></span><span class="val"><input type="number" min="1" id="maxOff"> gün</span></label>
-        <label><span><b>Yol izni</b><small>İznin hemen öncesinde en fazla bu kadar gün boş bırakılabilir.</small></span><span class="val"><input type="number" min="1" id="maxTravel"> gün</span></label>
+        <label><span><b>Yol izni</b><small>İznin hemen öncesine en fazla bu kadar gün yol izni girilebilir.</small></span><span class="val"><input type="number" min="1" id="maxTravel"> gün</span></label>
         <label><span><b>İzinli haftanın hafta sonları</b><small>Pazartesi–cuma izinli kişinin iki yanındaki hafta sonları da otomatik izin olur. Kapalıysa elle girilir.</small></span><span class="val"><input type="checkbox" id="leaveWeekends"></span></label>
-        <label><span><b>İzne nöbetle çıkış</b><small>İzinden önce bu kadar gün boş kalır, ondan önceki gün 16 ya da 24 yazılır (pazartesi izne çıkan perşembe nöbette). 0 yazılırsa uygulanmaz.</small></span><span class="val"><input type="number" min="0" id="leaveExit"> gün</span></label>
+        <label><span><b>İzne nöbetle çıkış</b><small>İzinden önce bu kadar gün boş kalır, ondan önceki gün 16 ya da 24 yazılır. Örnek: 3 yazılırsa pazartesi izne çıkan kişi perşembe nöbettedir. 0 yazılırsa uygulanmaz.</small></span><span class="val"><input type="number" min="0" id="leaveExit"> gün</span></label>
         <label><span><b>İzinden nöbetle dönüş</b><small>İzinden sonraki ilk gün 16 ya da 24 yazılır.</small></span><span class="val"><input type="checkbox" id="leaveReturn"></span></label>
         <div id="counts"></div>
       </div>
     </div>
     <div class="card">
       <h2>GitHub kayıt ayarları</h2>
-      <p class="hint">Veri, deponun <b id="ghBranch"></b> dalındaki <code>data.json</code> dosyasına yazılır. Token yalnızca bu tarayıcıda saklanır, dosyaya yazılmaz.
-        Token: GitHub → Settings → Developer settings → Fine-grained tokens → yalnızca bu depo, <b>Contents: Read and write</b>.</p>
+      <div class="hint">Yalnızca planı kaydedecek kişi doldurur; her tarayıcıda bir kez girilir. Planı görmek için gerekmez.
+        <ul>
+          <li>Aşağıdaki düğme yalnızca bağlantı bilgisini bu tarayıcıda saklar. Vardiya planı, üstteki <b>💾 Kaydet</b> ile deponun <b id="ghBranch"></b> dalına yazılır.</li>
+          <li><b>Token alma:</b> GitHub → Settings → Developer settings → Fine-grained tokens. Yalnızca bu depoyu seçin, izin olarak <b>Contents: Read and write</b> verin.</li>
+          <li>Token'ın süresi dolunca kaydetme çalışmaz; yenisini alıp buraya yapıştırın. Token'ı kimseyle paylaşmayın.</li>
+        </ul></div>
       <div class="row" id="ghForm">
         <label>Kullanıcı / kurum<input id="ghOwner" placeholder="kullanici"></label>
         <label>Depo<input id="ghRepo" placeholder="vardiya"></label>
         <label>Token<input id="ghToken" type="password" placeholder="github_pat_…" style="width:260px"></label>
-        <button class="btn pri" id="ghSaveCfg">Ayarları kaydet</button>
+        <button class="btn pri" id="ghSaveCfg">Bağlantıyı bu tarayıcıya kaydet</button>
       </div>
     </div>
     <div class="card">
       <h2>Yedek</h2>
+      <p class="hint">Yedek dosyasında ekip, ayarlar ve bütün ayların çizelgeleri bulunur. Yedekten yüklemek ekrandaki her şeyin yerine geçer; GitHub'a ancak <b>Kaydet</b>'e basınca yazılır.</p>
       <div class="row">
         <button class="btn" id="exportJson">⬇ Yedeği indir (JSON)</button>
         <label class="btn" style="flex-direction:row;cursor:pointer">⬆ Yedekten yükle<input type="file" id="importJson" accept=".json" hidden></label>
@@ -314,12 +356,12 @@
 </main>
 
 <div id="pop" role="menu"></div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=13"></script>
+<script src="scheduler.js?v=14"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -343,7 +385,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const shiftById = id => data.shifts.find(s => s.id === id);
 const activeShifts = () => data.shifts.filter(s => s.active !== false);
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), Math.max(3500, msg.length * 70)); }
+function note(msg) { $('#note').textContent = msg; }                   // sayfanın üstünde kalan bilgi; kaydedince ya da son kayıt gelince silinir
 function setStatus(txt) { $('#statusText').textContent = txt; $('#status').classList.toggle('dirty', dirty); }
 function changed() { dirty = true; localStorage.setItem(LS, JSON.stringify({ data, dirty })); setStatus('Kaydedilmemiş değişiklik'); render(); }
 window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
@@ -359,34 +402,45 @@ const ghUrl = g => `https://api.github.com/repos/${encodeURIComponent(g.owner)}/
 const ghHeaders = (g, raw) => ({ Authorization: 'Bearer ' + g.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' });
 const b64 = s => { let b = ''; for (const x of new TextEncoder().encode(s)) b += String.fromCharCode(x); return btoa(b); };
 
+// Hata nedenini kullanıcının anlayacağı dille yazar; e: GitHub'ın hata kodu ya da tarayıcının hatası
+function why(e) {
+  if (e instanceof TypeError) return 'İnternet bağlantısı yok ya da GitHub\'a ulaşılamıyor. Biraz sonra yeniden deneyin.';
+  return {
+    401: 'Token geçersiz ya da süresi dolmuş. Yeni token alıp Ayarlar → GitHub kayıt ayarları bölümüne girin.',
+    403: 'Token\'ın bu depoya yazma izni yok. Token izinlerinde "Contents: Read and write" seçili olmalı.',
+    404: 'Kayıt yeri bulunamadı. Ayarlar → GitHub kayıt ayarları bölümünde kullanıcı ve depo adını, token\'ın bu depo için alındığını kontrol edin.',
+    409: 'Tam o sırada başka bir yerden de kayıt yapılmış. Yeniden Kaydet\'e basarsanız sizin planınız onun yerine geçer.',
+  }[e] || `Beklenmeyen hata (${e?.message || e}). Biraz sonra yeniden deneyin.`;
+}
+
 async function loadRemote() {
   const g = ghCfg();
   // Token varsa API'den oku (Pages önbelleğini atlar), yoksa yayındaki dosyayı oku
   const r = g.token && g.owner && g.repo
     ? await fetch(ghUrl(g) + '?ref=' + encodeURIComponent(g.branch), { headers: ghHeaders(g, true), cache: 'no-store' })
     : await fetch('data.json', { cache: 'no-store' });
-  if (!r.ok) throw new Error(r.status);
+  if (!r.ok) throw r.status;
   return r.json();
 }
 
 async function save() {
   const g = ghCfg();
-  if (!g.token || !g.owner || !g.repo) { showTab('settings'); toast('Önce GitHub kayıt ayarlarını girin'); $('#ghToken').focus(); return; }
+  if (!g.token || !g.owner || !g.repo) { showTab('settings'); $('#ghToken').focus(); toast('Kaydetmek için token gerekli. Değişiklikler şimdilik bu tarayıcıda duruyor.'); return; }
   $('#saveBtn').disabled = true; setStatus('Kaydediliyor…');
   try {
     let sha;
     const r = await fetch(ghUrl(g) + '?ref=' + encodeURIComponent(g.branch), { headers: ghHeaders(g), cache: 'no-store' });
-    if (r.ok) sha = (await r.json()).sha; else if (r.status !== 404) throw new Error('Okuma hatası ' + r.status);
+    if (r.ok) sha = (await r.json()).sha; else if (r.status !== 404) throw r.status;
     const p = await fetch(ghUrl(g), { method: 'PUT', headers: ghHeaders(g), body: JSON.stringify({
       message: 'Vardiya planı güncellendi', branch: g.branch, sha,
       content: b64(JSON.stringify(data, null, 1)),
     }) });
-    if (!p.ok) throw new Error((await p.json().catch(() => ({}))).message || 'Yazma hatası ' + p.status);
+    if (!p.ok) throw p.status;
     dirty = false; localStorage.setItem(LS, JSON.stringify({ data, dirty }));
     setStatus('GitHub\'a kaydedildi ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
-    toast('Kaydedildi ✓');
+    note(''); toast('Kaydedildi ✓ Sayfayı açanlar yeni planı yaklaşık 10 dakika içinde görür.');
   } catch (e) {
-    setStatus('Kaydedilemedi'); alert('Kaydedilemedi: ' + e.message + '\n\nToken, depo adı ve dal adını kontrol edin. Değişiklikler bu tarayıcıda duruyor.');
+    setStatus('Kaydedilemedi'); alert('Plan kaydedilemedi.\n\n' + why(e) + '\n\nDeğişiklikleriniz kaybolmadı, bu tarayıcıda duruyor.');
   } finally { $('#saveBtn').disabled = false; }
 }
 
@@ -414,19 +468,20 @@ function cellHtml(v) {
 let solo = '', gridPos = [0, 0], gridYm;                                // solo: yalnız takvimi gösterilen kişi; gridPos: tablonun kaydırma yeri
 function renderPlan() {
   $('#monthLbl').textContent = $('#printTitle').textContent = monthName();
-  $('#legend').innerHTML = activeShifts().map(s => `<span>${cellHtml(s.id)} ${esc(s.name)} · ${s.hours} sa</span>`).join('') +
+  $('#legend').innerHTML = activeShifts().map(s => `<span>${cellHtml(s.id)} ${esc(s.name)}${s.name.includes(s.hours) ? '' : ` · ${s.hours} saat`}</span>`).join('') +
     '<span><span class="chip leave">İZ</span> İzin</span><span><span class="chip leave">YOL</span> Yol izni</span><span><b style="color:#94a3b8">–</b> Çalışmak istemiyor</span>';
   if (!data.nurses.length) {
     $('#gridWrap').innerHTML = `<div class="empty">Henüz ekipte kimse yok.<br><br><button class="btn pri" onclick="showTab('team')">+ Hemşire ekle</button></div>`;
-    $('#warn').textContent = ''; return;
+    $('#warn').textContent = $('#info').textContent = ''; return;
   }
   const n = Scheduler.daysIn(ym), s = data.schedules[ym] || {}, chk = Scheduler.check(data, ym);
   const [y, m] = ym.split('-').map(Number);
   const days = Array.from({ length: n }, (_, i) => i + 1);
   const wd = d => new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
   const we = d => Scheduler.isWeekend(ym, d) ? 'we' : '';
+  const planned = Object.values(chk.hours).some(Boolean);                // bu aya vardiya yazılmış mı; boş ayda günler kırmızı gösterilmez
   const now = new Date(), today = now.getFullYear() === y && now.getMonth() === m - 1 ? now.getDate() : 0;
-  const hrCls = p => { const hr = chk.hours[p.id], t = +p.target || 0; return t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''; };
+  const hrCls = p => { const hr = chk.hours[p.id], t = +p.target || 0; return !planned ? '' : t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''; };
   const cellTd = (p, d, label = '') => {
     const v = Scheduler.cell(data, p, ym, d), auto = !(s[p.id] || {})[d] && v === LEAVE;
     const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d);
@@ -435,7 +490,7 @@ function renderPlan() {
   const old = $('#gridWrap .scroll'), who = data.nurses.find(p => p.id === solo);
   if (old?.clientWidth) gridPos = [old.scrollLeft, old.scrollTop];
   let h = '<div class="scroll"><table class="grid"><thead><tr><th class="name">Hemşire</th>';
-  h += days.map(d => `<th class="${we(d)} ${chk.missing[d] || chk.excess[d] ? 'short' : ''} ${d === today ? 'today' : ''}" title="${esc([...(chk.missing[d] || []), ...(chk.excess[d] || [])].join('\n'))}">${d}<small>${wd(d)}</small></th>`).join('');
+  h += days.map(d => `<th class="${we(d)} ${planned && (chk.missing[d] || chk.excess[d]) ? 'short' : ''} ${d === today ? 'today' : ''}" title="${esc([...(chk.missing[d] || []), ...(chk.excess[d] || [])].join('\n'))}">${d}<small>${wd(d)}</small></th>`).join('');
   h += '<th class="tot" style="position:sticky;top:0;z-index:3">Saat</th></tr></thead><tbody>';
   for (const p of data.nurses) {
     const hours = `${chk.hours[p.id]} / ${+p.target || 0}`, cls = hrCls(p);
@@ -446,7 +501,7 @@ function renderPlan() {
   for (const [k, name] of Object.entries(Scheduler.PERIODS)) {
     h += `<tr><td class="name">${name} (kişi/ihtiyaç)</td>` + days.map(d => {
       const need = Scheduler.needOf(data, ym, d, k), have = Scheduler.haveOf(data, ym, d, k);
-      return `<td class="${we(d)} ${have !== need ? 'short' : ''}">${have}/${need}</td>`;
+      return `<td class="${we(d)} ${planned && have !== need ? 'short' : ''}">${have}/${need}</td>`;
     }).join('') + '<td class="tot"></td></tr>';
   }
   h += '</tfoot></table></div>';
@@ -465,17 +520,42 @@ function renderPlan() {
     if (gridYm !== ym) { const t = box.querySelector('.today'); gridYm = ym; gridPos = [t ? t.getBoundingClientRect().left - box.querySelector('.name').getBoundingClientRect().right : 0, 0]; }
     [box.scrollLeft, box.scrollTop] = gridPos;
   }
-  const planned = Object.values(chk.hours).some(Boolean);
-  const low = data.nurses.filter(p => planned && chk.hours[p.id] < p.target), high = data.nurses.filter(p => +p.target && chk.hours[p.id] > p.target + data.rules.maxExtra);
-  const off = data.nurses.filter(p => chk.counts[p.id]), short = Object.keys(chk.missing), over = Object.keys(chk.excess), iss = Object.keys(chk.issues).length;
-  $('#warn').innerHTML = [
-    short.length ? `⚠ <b>${short.length} günde personel eksik</b> (kırmızı sütunlar): ${short.slice(0, 8).join(', ')}${short.length > 8 ? '…' : ''}. Ekibe kişi ekleyin veya ihtiyacı azaltın.` : '',
-    over.length ? `⚠ <b>${over.length} günde ihtiyaçtan fazla kişi var:</b> ${over.slice(0, 8).join(', ')}${over.length > 8 ? '…' : ''}` : '',
-    iss ? `⚠ <b>${iss} hücrede kural ihlali</b> (kırmızı çerçeveli) — üzerine gelince ya da dokununca nedeni görünür.` : '',
-    off.length ? `⚠ <b>${off.length} kişide aylık 16/8 sayısı tutmuyor:</b> ${off.slice(0, 5).map(p => `${esc(p.name)} (${esc(chk.counts[p.id].join(', '))})`).join(', ')}${off.length > 5 ? '…' : ''}. Yeniden dağıtın ya da Ayarlar'dan sayıyı değiştirin.` : '',
-    low.length ? `⚠ <b>${low.length} kişi aylık hedefinin altında:</b> ${low.slice(0, 5).map(p => esc(p.name)).join(', ')}${low.length > 5 ? '…' : ''}${short.length ? '' : ' — günlük kişi sınırı dolu olduğu için daha fazla vardiya yazılamaz; eksik saat ekibe eşit dağıtılır.'}` : '',
-    high.length ? `⚠ <b>${high.length} kişi izin verilen saatin üstünde:</b> ${high.slice(0, 5).map(p => esc(p.name)).join(', ')}${high.length > 5 ? '…' : ''}` : '',
-  ].filter(Boolean).join('<br>');
+  renderNotes(chk, days, planned);
+}
+
+// Çizelgenin üstündeki tek satır özet (#info) ve altındaki ayrıntılar (#warn): ne oldu, kimde, ne yapılabilir
+function renderNotes(chk, days, planned) {
+  const P = data.nurses, ay = monthName().split(' ')[0], num = x => x.toLocaleString('tr-TR'), sum = f => P.reduce((t, p) => t + f(p), 0);
+  const list = (a, unit, k = 5) => a.slice(0, k).join(', ') + (a.length > k ? ` ve ${a.length - k} ${unit} daha` : '');
+  const hrs = (p, max) => `${esc(p.name)} (${chk.hours[p.id]}/${max})`;
+  const out = [], add = (bad, title, text, tip) => out.push(`<div class="msg ${bad ? 'bad' : ''}"><b>${title}</b> ${text}${tip ? `<span class="tip">💡 ${tip}</span>` : ''}</div>`);
+  const extra = data.rules.maxExtra, short = Object.keys(chk.missing), over = Object.keys(chk.excess), off = P.filter(p => chk.counts[p.id]);
+  const low = P.filter(p => chk.hours[p.id] < p.target), high = P.filter(p => +p.target && chk.hours[p.id] > +p.target + extra);
+
+  if (planned && short.length) add(1, `${short.length} günde kişi eksik:`, list(short.map(d => `${d} ${ay} (${chk.missing[d].join(', ')})`), 'gün') + '.',
+    `Boş bir hücreye elle vardiya yazın ya da Otomatik Dağıt'a yeniden basın. Yine eksik kalırsa o günlerdeki istenmeyen günleri azaltın ya da Ayarlar'da “Hedefin üstüne çıkma” saatini artırın.`);
+  if (over.length) add(1, `${over.length} günde ihtiyaçtan fazla kişi var:`, list(over.map(d => `${d} ${ay} (${chk.excess[d].join(', ')})`), 'gün') + '.', 'O gün çalışan birinin hücresini açıp “Boş bırak”ı seçin.');
+  const reasons = {};                                                   // neden → kişi → günler
+  for (const p of P) for (const d of days) { const t = chk.issues[p.id + '-' + d]; if (t) ((reasons[t] = reasons[t] || {})[p.name] = reasons[t][p.name] || []).push(d); }
+  if (Object.keys(reasons).length) add(1, `${Object.keys(chk.issues).length} hücre kurala uymuyor (kırmızı çerçeveli):`,
+    Object.entries(reasons).map(([t, who]) => `<br>• ${esc(t)}: ${list(Object.entries(who).map(([n, ds]) => `${esc(n)} (${ds.join(', ')})`), 'kişi')}`).join(''),
+    'Hücreyi açıp değiştirin ya da yeniden dağıtın. Bilerek yaptıysanız böyle bırakabilirsiniz, kaydetmeye engel değildir.');
+  if (off.length) add(1, `${off.length} kişide aylık 16 / 8 sayısı tutmuyor (yazılan/istenen):`, list(off.map(p => `${esc(p.name)} (${esc(chk.counts[p.id].join(', '))})`), 'kişi') + '.', `Yeniden dağıtın ya da sayıyı Ayarlar → Kurallar'dan değiştirin.`);
+  if (high.length) add(1, `${high.length} kişi izin verilen saatin üstünde:`, list(high.map(p => hrs(p, +p.target + extra)), 'kişi') + '.', 'Bir vardiyasını boşaltın ya da başka birine verin.');
+  if (planned && low.length) {
+    const total = sum(p => chk.hours[p.id]), goal = sum(p => +p.target || 0), full = !short.length && !over.length && total < goal;
+    add(0, `${low.length} kişi aylık hedefinin altında:`, list(low.map(p => hrs(p, +p.target)), 'kişi') + '. ' +
+      (full ? `Günlük kişi sayısı bu ay toplam ${num(total)} saat ediyor, ekibin hedefleri ise ${num(goal)} saat. Bu yüzden herkes hedefine ulaşamaz.` : 'İzni ya da istemediği günü çok olan kişiler hedefine yetişemeyebilir.'),
+      full ? `Kişi başı ortalama ${num(Math.round(total / P.length))} saat düşüyor. Aradaki farkı kapatmak için günlük ihtiyacı artırabilir ya da hedefi düşürebilirsiniz.` : '');
+  }
+  $('#warn').innerHTML = out.join('');
+
+  const bad = $('#warn').querySelectorAll('.bad').length, info = $('#info');
+  const leave = sum(p => days.filter(d => Scheduler.cell(data, p, ym, d) === LEAVE).length), no = sum(p => days.filter(d => !Scheduler.cell(data, p, ym, d) && Scheduler.dayOff(p, ym, d)).length);
+  info.className = 'msg noprint ' + (bad ? 'bad' : planned ? 'good' : '');
+  info.innerHTML = (planned ? '' : `<b>${esc(monthName())} henüz dağıtılmadı.</b> ${leave || no ? `Girilen: ${leave} izin günü, ${no} istenmeyen gün. Eksik yoksa` : 'Önce izinleri ve istenmeyen günleri girin, sonra'} <b>Otomatik Dağıt</b>'a basın. `) +
+    (bad ? `⚠ ${bad} uyarı var. <button onclick="$('#warn').scrollIntoView({ behavior: 'smooth' })">Ayrıntıları göster ↓</button>`
+      : planned ? '✓ Sorun yok: her gün yeterli kişi var, kurala uymayan vardiya yok.' : '');
 }
 
 /* Hücre menüsü */
@@ -501,14 +581,14 @@ function setOff(p, days, off) {
   const od = p.offDays = p.offDays || {}, old = od[ym] || [];
   od[ym] = off ? [...new Set([...old, ...days])] : old.filter(d => !days.includes(d));
   if (off && days.some(d => Scheduler.offRun(data, p, ym, d) > data.rules.maxOff)) {
-    od[ym] = old; toast(`Hafta sonu dahil art arda en fazla ${data.rules.maxOff} gün çalışmama isteği girilebilir`); return false;
+    od[ym] = old; toast(`Eklenmedi: hafta sonu dahil art arda en fazla ${data.rules.maxOff} istenmeyen gün girilebilir (Ayarlar → Kurallar).`); return false;
   }
   return true;
 }
 // Seçilen günden iznin başlangıcına kadar olan günleri yol izni yapar
 function setTravel(p, d) {
   const start = Scheduler.leaveAfter(data, p, ym, d);
-  if (!start) { toast(`Yol izni, izinden önceki en fazla ${data.rules.maxTravel} güne yazılabilir. Önce izni girin.`); return false; }
+  if (!start) { toast(`Eklenmedi: yol izni, izinden önceki en fazla ${data.rules.maxTravel} güne yazılır. Önce izni girin.`); return false; }
   for (let x = d; x < start; x++) { const t = Scheduler.norm(ym, x); cellsOf(t.ym, p.id)[t.d] = TRAVEL; }
   return true;
 }
@@ -535,24 +615,28 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && popTarget)
 $('#autoBtn').onclick = () => {
   if (!data.nurses.length) return showTab('team');
   const has = Object.values(data.schedules[ym] || {}).some(c => Object.values(c).some(v => shiftById(v)));
-  if (has && !confirm('Bu aydaki vardiyalar yeniden dağıtılacak (izinler ve istenmeyen günler korunur). Devam edilsin mi?')) return;
+  if (has && !confirm(monthName() + ' vardiyaları silinip yeniden dağıtılacak; elle yazdığınız vardiyalar da değişir. İzinler, yol izinleri ve istenmeyen günler kalır. Devam edilsin mi?')) return;
   const btn = $('#autoBtn'), text = btn.textContent;
-  btn.disabled = true; btn.textContent = '⏳ Dağıtılıyor…';               // hesap sayfayı birkaç saniye dondurur, telefonda daha uzun
+  btn.disabled = true; btn.textContent = '⏳ Dağıtılıyor…'; toast('Dağıtılıyor, ekran birkaç saniye donabilir…');  // telefonda daha uzun sürer
   setTimeout(() => {
-    try { data.schedules[ym] = Scheduler.generate(data, ym); changed(); toast('Dağıtım tamamlandı'); }
+    try {
+      data.schedules[ym] = Scheduler.generate(data, ym); changed();
+      const n = document.querySelectorAll('#warn .bad').length;
+      toast(n ? `Dağıtım bitti, ${n} uyarı var. Ayrıntılar çizelgenin altında.` : 'Dağıtım bitti, sorun yok. Beğendiyseniz Kaydet\'e basın.');
+    }
     finally { btn.disabled = false; btn.textContent = text; }
-  }, 50);
+  }, 300);                                                              // bildirim görünsün, sonra hesaba başla
 };
 $('#moreBtn').onclick = e => e.target.setAttribute('aria-expanded', $('#more').classList.toggle('open'));
 $('#clearShiftsBtn').onclick = () => {
-  if (!confirm(monthName() + ' vardiyaları silinsin mi? İzinler, yol izinleri ve çalışılmak istenmeyen günler kalır.')) return;
-  Scheduler.clearShifts(data, ym); changed(); toast('Vardiyalar temizlendi');
+  if (!confirm(monthName() + ' vardiyaları silinsin mi? İzinler, yol izinleri ve istenmeyen günler kalır.')) return;
+  Scheduler.clearShifts(data, ym); changed(); toast(monthName() + ' vardiyaları silindi, izinler duruyor');
 };
 $('#clearBtn').onclick = () => {
-  if (!confirm('Bu aydaki tüm vardiyalar, izinler ve çalışılmak istenmeyen günler (hafta sonu seçimleri dahil) silinsin mi?')) return;
+  if (!confirm(monthName() + ' tamamen boşaltılsın mı? Vardiyalar, izinler, yol izinleri ve istenmeyen günler (hafta sonu seçimleri dahil) silinir.')) return;
   delete data.schedules[ym];
   for (const p of data.nurses) if (p.offDays) delete p.offDays[ym];
-  changed();
+  changed(); toast(monthName() + ' tamamen boşaltıldı');
 };
 $('#csvBtn').onclick = () => {
   const n = Scheduler.daysIn(ym), hrs = Scheduler.check(data, ym).hours;
@@ -572,7 +656,7 @@ function renderTeam() {
     <th class="keep" style="white-space:nowrap">Çalışacağı hafta sonu günleri<br><span style="font-weight:400"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><span style="text-transform:capitalize">${esc(monthName())}</span><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></th>${activeShifts().map(sf => `<th style="text-align:center" title="${esc(sf.name)}">${cellHtml(sf.id)}</th>`).join('')}<th></th></tr>` +
     data.nurses.map((p, i) => `<tr><td class="wide"><input data-i="${i}" data-k="name" aria-label="Ad Soyad" value="${esc(p.name)}" style="width:100%;min-width:170px"></td>
       <td data-l="Hedef saat"><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
-      <td class="days" style="white-space:nowrap" data-l="Çalışacağı hafta sonları">${(() => { const none = wks.every(d => Scheduler.dayOff(p, ym, d)); return `<button class="wk all" data-i="${i}" data-wkall="${none ? 'on' : 'off'}" title="${none ? 'Tüm hafta sonu günlerini aç' : 'Tüm hafta sonu günlerini kapat'}">${none ? 'Hepsini aç' : 'Hiçbiri'}</button>`; })()}${wks.map(d => { const on = !Scheduler.dayOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())}" style="${new Date(y, m - 1, d).getDay() === 0 ? 'margin-right:8px' : ''}">${wkLabel(d)}</button>`; }).join('')}</td>
+      <td class="days" style="white-space:nowrap" data-l="Çalışacağı hafta sonları">${(() => { const none = wks.every(d => Scheduler.dayOff(p, ym, d)); return `<button class="wk all" data-i="${i}" data-wkall="${none ? 'on' : 'off'}" title="${none ? 'Tüm hafta sonu günlerini aç' : 'Tüm hafta sonu günlerini kapat'}">${none ? 'Hepsini aç' : 'Hepsini kapat'}</button>`; })()}${wks.map(d => { const on = !Scheduler.dayOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())}" style="${new Date(y, m - 1, d).getDay() === 0 ? 'margin-right:8px' : ''}">${wkLabel(d)}</button>`; }).join('')}</td>
       ${activeShifts().map(sf => { const v = Scheduler.shiftPref(p, sf.id); return `<td data-l="${esc(sf.code)}" style="text-align:center"><button class="pref ${v}" data-i="${i}" data-shift="${sf.id}" title="${PREF[v][1]} — değiştirmek için tıklayın" aria-label="${esc(p.name)}, ${esc(sf.name)}: ${PREF[v][1]}">${PREF[v][0]}</button></td>`; }).join('')}
       <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
     : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
@@ -580,7 +664,7 @@ function renderTeam() {
 $('#addNurse').onsubmit = e => {
   e.preventDefault(); const f = e.target;
   data.nurses.push({ id: uid(), name: f.name.value.trim(), target: +f.target.value || 0 });
-  f.name.value = ''; f.name.focus(); changed(); toast('Eklendi');
+  changed(); toast(f.name.value.trim() + ' ekibe eklendi'); f.name.value = ''; f.name.focus();
 };
 $('#teamList').addEventListener('change', e => {
   const t = e.target;
@@ -601,7 +685,7 @@ $('#teamList').addEventListener('click', e => {
   }
   const i = b.dataset.del; if (i === undefined) return;
   const p = data.nurses[i];
-  if (!confirm(p.name + ' silinsin mi? Tüm aylardaki vardiyaları da silinir.')) return;
+  if (!confirm(p.name + ' ekipten silinsin mi? Bütün aylardaki vardiyaları, izinleri ve istemediği günler de silinir.')) return;
   data.nurses.splice(i, 1); for (const m in data.schedules) delete data.schedules[m][p.id];
   changed();
 });
@@ -656,23 +740,26 @@ $('#counts').onchange = e => {
   changed();
 };
 $('#counts').onclick = e => { const k = e.target.dataset.mv; if (k) { moveMonth(+k); $(`#counts [data-mv="${k}"]`).focus(); } };
-$('#ghSaveCfg').onclick = () => {
+$('#ghSaveCfg').onclick = async () => {
   localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), token: $('#ghToken').value.trim() }));
-  toast('GitHub ayarları bu tarayıcıya kaydedildi');
+  if (!ghCfg().token) return toast('Token boş: plan görüntülenir ama kaydedilemez');
+  try { await loadRemote(); toast('Bağlantı saklandı, GitHub\'a ulaşıldı ✓'); }
+  catch (e) { alert('Bağlantı bilgisi saklandı ama GitHub\'a ulaşılamadı.\n\n' + why(e)); }
 };
 $('#exportJson').onclick = () => download('vardiya-yedek.json', JSON.stringify(data, null, 1), 'application/json');
 $('#importJson').onchange = async e => {
-  try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.nurses) || !Array.isArray(d.shifts)) throw 0; data = normalize(d); changed(); toast('Yedek yüklendi'); }
-  catch { alert('Geçersiz yedek dosyası'); }
+  try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.nurses) || !Array.isArray(d.shifts)) throw 0;
+    if (confirm(`Yedekte ${d.nurses.length} kişi var. Ekrandaki ekip, ayarlar ve bütün çizelgeler yedektekiyle değişecek. Devam edilsin mi?`)) { data = normalize(d); changed(); toast('Yedek yüklendi. GitHub\'a yazmak için Kaydet\'e basın.'); } }
+  catch { alert('Bu dosya okunamadı. "Yedeği indir" ile alınmış .json dosyasını seçin.'); }
   e.target.value = '';
 };
 
 $('#saveBtn').onclick = save;
 $('#reloadBtn').onclick = async () => {
-  if (dirty && !confirm('Bu tarayıcıdaki kaydedilmemiş değişiklikler silinip GitHub\'daki son kayıt getirilecek. Devam edilsin mi?')) return;
+  if (dirty && !confirm('Kaydetmediğiniz değişiklikler silinecek ve GitHub\'daki son kayıt açılacak. Devam edilsin mi?')) return;
   try { data = normalize(await loadRemote()); }
-  catch (e) { return alert('Son kayıt alınamadı: ' + e.message + '\n\nBu tarayıcıdaki veriniz olduğu gibi duruyor.'); }
-  dirty = false; localStorage.setItem(LS, JSON.stringify({ data, dirty })); setStatus('Yüklendi'); render(); toast('Son kayıt getirildi');
+  catch (e) { return alert('Son kayıt getirilemedi.\n\n' + why(e) + '\n\nEkrandaki plan olduğu gibi duruyor.'); }
+  dirty = false; localStorage.setItem(LS, JSON.stringify({ data, dirty })); setStatus('Son kayıt açık'); note(''); render(); toast('GitHub\'daki son kayıt getirildi');
 };
 function render() { renderPlan(); renderTeam(); renderSettings(); }
 
@@ -680,10 +767,16 @@ function render() { renderPlan(); renderTeam(); renderSettings(); }
 if (matchMedia('(max-width: 820px), (max-height: 500px)').matches) document.querySelectorAll('details.hint').forEach(d => d.open = false);
 (async () => {
   const local = JSON.parse(localStorage.getItem(LS) || 'null');
-  if (local?.dirty) { data = local.data; dirty = true; setStatus('Kaydedilmemiş değişiklik'); }
-  else {
-    try { data = await loadRemote(); setStatus('Yüklendi'); }
-    catch { data = local?.data || structuredClone(DEFAULT); setStatus(local ? 'Yerel kopya' : 'Yeni plan'); }
+  if (local?.dirty) {
+    data = local.data; dirty = true; setStatus('Kaydedilmemiş değişiklik');
+    note('Bu tarayıcıda kaydedilmemiş değişiklikler var, ekranda onlar görünüyor. Saklamak için Kaydet\'e basın. Vazgeçip GitHub\'daki son kaydı açmak için ↻ düğmesine basın.');
+  } else {
+    try { data = await loadRemote(); setStatus('Son kayıt açık'); }
+    catch (e) {
+      data = local?.data || structuredClone(DEFAULT); setStatus('Son kayıt okunamadı');
+      note(`GitHub'daki son kayıt okunamadı. ${why(e)} ` + (local ? 'Ekranda bu tarayıcıdaki eski kopya var; güncel olmayabilir. ↻ düğmesiyle yeniden deneyin.'
+        : 'Ekranda boş bir plan var. Daha önce kaydedilmiş planınız varsa Kaydet\'e basmayın, boş plan onun yerine geçer; önce ↻ düğmesiyle yeniden deneyin.'));
+    }
   }
   data = normalize(data);
   render();

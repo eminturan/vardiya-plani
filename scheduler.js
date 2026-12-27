@@ -265,7 +265,7 @@
       const c = withEdges(data, p, ym, s[p.id]); hours[p.id] = 0;
       if (Object.values(s[p.id] || {}).some(v => sh[v])) {              // dağıtılmamış ayda boşluk aranmaz
         let run = edgeGap(data, p, ym, -1);
-        for (let d = 1; d <= n; d++) if (cell(data, p, ym, d)) run = 0; else if (++run > data.rules.maxGap) issues[p.id + '-' + d] = `Vardiyalar arasında ${data.rules.maxGap} günden fazla boşluk`;
+        for (let d = 1; d <= n; d++) if (cell(data, p, ym, d)) run = 0; else if (++run > data.rules.maxGap) issues[p.id + '-' + d] = `Art arda ${data.rules.maxGap} günden fazla boş kalıyor`;
       }
       for (let d = 1; d <= n; d++) {
         if (offRun(data, p, ym, d) > data.rules.maxOff) issues[p.id + '-' + d] = `Art arda ${data.rules.maxOff} günden fazla çalışmama isteği`;
@@ -273,11 +273,11 @@
         if (!sh[c[d]]) continue;
         hours[p.id] += sh[c[d]].hours;
         const prev = sh[c[d - 1]];
-        if (leaveBridge(data, p, ym, d)) issues[p.id + '-' + d] = 'İzne bağlı hafta sonu, izinli sayılır';
+        if (leaveBridge(data, p, ym, d)) issues[p.id + '-' + d] = 'İzne bağlı hafta sonu: bu gün izinli sayılıyor';
         else if (dayOff(p, ym, d)) issues[p.id + '-' + d] = 'Bu gün çalışmak istemiyor';
-        else if (shiftPref(p, c[d]) === 'no') issues[p.id + '-' + d] = `${sh[c[d]].name} vardiyasında çalışmıyor`;
-        else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `${prev.hours} saatlik vardiya sonrası dinlenme yok`;
-        else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `${data.rules.maxConsecutive} günden fazla art arda çalışma`;
+        else if (shiftPref(p, c[d]) === 'no') issues[p.id + '-' + d] = `Ekip'te bu kişi için “${sh[c[d]].name}” kapalı (✕)`;
+        else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `Önceki gün ${prev.hours} saat çalıştı, bu gün dinlenmeli`;
+        else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `Art arda ${data.rules.maxConsecutive} günden fazla çalışıyor`;
       }
     }
     for (const p of data.nurses) {
@@ -289,8 +289,8 @@
       }
       for (let d = 1; d <= n; d++) {
         const k = p.id + '-' + d;
-        if (must.includes(d) && !(sh[c[d]] || {}).night) issues[k] = issues[k] || 'İzne nöbetle çıkmalı, izinden nöbetle dönmeli: bu gün 16 ya da 24 olmalı';
-        else if (blocked.includes(d) && sh[c[d]]) issues[k] = issues[k] || `İzinden önceki ${data.rules.leaveExit} gün boş olmalı`;
+        if (must.includes(d) && !(sh[c[d]] || {}).night) issues[k] = issues[k] || 'İzne çıkış ya da izinden dönüş nöbeti: bu gün 16 ya da 24 olmalı';
+        else if (blocked.includes(d) && sh[c[d]]) issues[k] = issues[k] || `İzne çıkmadan önceki ${data.rules.leaveExit} gün boş olmalı`;
       }
     }
     return { missing, excess, issues, hours, counts };
