@@ -162,9 +162,11 @@
     const STEPS = 800000;
     for (let i = 0; i < STEPS; i++) {
       const T = 160 * Math.pow(0.005, i / STEPS);
-      const q = pick(people), a = pick(q.days), cur = q.cells[a.d];
+      const q = pick(people), kind = rnd();
+      let a = pick(q.days);
+      if (kind > 0.55) for (let t = 0; t < 4 && !q.cells[a.d]; t++) a = pick(q.days);  // taşıma ve takas için dolu bir gün ara
+      const cur = q.cells[a.d];
       let ch, qs = [q], ds = [a.d];                                     // ch: [kişi, gün, yeni vardiya] listesi
-      const kind = rnd();
       if (kind < 0.4) {                                                 // aynı gün 3 kişi arasında yeniden paylaştır (ör. bir 24 yerine iki kişiye 8 + 16)
         const trio = [[q, a], pick(at[a.d]), pick(at[a.d])];
         if (trio[1][0] === q || trio[2][0] === q || trio[1][0] === trio[2][0]) continue;
@@ -175,11 +177,17 @@
         const b = pick(q.days), ida = rnd() < 0.5 ? undefined : pick(a.ids), idb = rnd() < 0.5 ? undefined : pick(b.ids);
         if (a === b || (ida === cur && idb === q.cells[b.d])) continue;
         ch = [[q, a.d, ida], [q, b.d, idb]]; ds = [a.d, b.d];
-      } else if (!cur || kind < 0.7) {                                         // ekle / çıkar / türünü değiştir
+      } else if (!cur || kind < 0.62) {                                         // ekle / çıkar / türünü değiştir
         const id = cur && rnd() < 0.5 ? undefined : pick(a.ids);
         if (id === cur) continue;
         ch = [[q, a.d, id]];
-      } else if (kind < 0.85) {                                        // aynı kişinin başka gününe taşı
+      } else if (kind < 0.85) {                                         // iki kişi farklı günlerdeki aynı tür vardiyayı takas eder
+        let r = pick(people), b = pick(q.days);
+        for (let t = 0; t < 6 && (q.cells[b.d] || r.cells[b.d] !== cur); t++) { r = pick(people); b = pick(q.days); }
+        const ra = r.days.find(x => x.d === a.d);
+        if (r === q || q.cells[b.d] || r.cells[b.d] !== cur || !b.ids.includes(cur) || !ra || r.cells[a.d] || !ra.ids.includes(cur)) continue;
+        ch = [[q, a.d, undefined], [q, b.d, cur], [r, b.d, undefined], [r, a.d, cur]]; qs = [q, r]; ds = [a.d, b.d];
+      } else if (kind < 0.9) {                                        // aynı kişinin başka gününe taşı
         const b = pick(q.days);
         if (q.cells[b.d] || !b.ids.includes(cur)) continue;
         ch = [[q, a.d, undefined], [q, b.d, cur]]; ds = [a.d, b.d];
