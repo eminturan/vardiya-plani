@@ -70,6 +70,9 @@
   td.cell .chip { font-size: 11px; }
   td.cell.off { color: #94a3b8; font-weight: 700; }
   .wk { border: 1px solid #bfdbfe; background: #dbeafe; color: #1d4ed8; border-radius: 6px; padding: 3px 7px; margin: 1px; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+  .pref { min-width: 34px; border: 1px solid #bfdbfe; background: #dbeafe; color: #1d4ed8; border-radius: 6px; padding: 4px 8px; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+  .pref.soft { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .pref.no { background: #fff; border-color: var(--line); color: #94a3b8; }
   .wk.all { background: #fff; border-color: var(--line); color: var(--ink); font-weight: 500; margin-right: 6px; }
   .wk[aria-pressed=false] { background: #fff; border-color: var(--line); color: #94a3b8; text-decoration: line-through; }
   td.cell.issue { box-shadow: inset 0 0 0 2px var(--bad); }
@@ -142,7 +145,7 @@
   <section id="tab-team" class="hide">
     <div class="card">
       <h2>Ekip</h2>
-      <p class="hint">Aylık hedef saat, kişinin o ay en az çalışacağı saattir. Vardiyaların dolması için gerekirse Ayarlar'daki fazla saat kadar üstüne çıkılır. Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
+      <p class="hint">Aylık hedef saat, kişinin o ay en az çalışacağı saattir. Vardiyaların dolması için gerekirse Ayarlar'daki fazla saat kadar üstüne çıkılır. Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya düğmelerine tıklayarak seçin: <b>✓</b> çalışır, <b>gerekirse</b> yalnızca saatini tamamlamak ya da boşluk doldurmak için yazılır, <b>✕</b> hiç yazılmaz.</p>
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
         <label>Aylık hedef saat<input name="target" type="number" min="0" value="208"></label>
@@ -206,7 +209,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=5"></script>
+<script src="scheduler.js?v=6"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -417,6 +420,7 @@ $('#csvBtn').onclick = () => {
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
 
 /* ---------- Ekip ---------- */
+const PREF = { yes: ['✓', 'Çalışır'], soft: ['gerekirse', 'Yalnızca gerekirse yazılır'], no: ['✕', 'Yazılmaz'] };
 function renderTeam() {
   const wks = Scheduler.weekendDays(ym), [y, m] = ym.split('-').map(Number);
   const wkLabel = d => d + ' ' + new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
@@ -425,7 +429,7 @@ function renderTeam() {
     data.nurses.map((p, i) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="width:100%;min-width:170px"></td>
       <td><input data-i="${i}" data-k="target" type="number" min="0" value="${esc(p.target)}"></td>
       <td style="white-space:nowrap">${(() => { const none = wks.every(d => Scheduler.dayOff(p, ym, d)); return `<button class="wk all" data-i="${i}" data-wkall="${none ? 'on' : 'off'}" title="${none ? 'Tüm hafta sonu günlerini aç' : 'Tüm hafta sonu günlerini kapat'}">${none ? 'Hepsini aç' : 'Hiçbiri'}</button>`; })()}${wks.map(d => { const on = !Scheduler.dayOff(p, ym, d); return `<button class="wk" data-i="${i}" data-wk="${d}" aria-pressed="${on}" title="${on ? 'Çalışacak — tıklayınca çalışmayacak' : 'Çalışmayacak — tıklayınca çalışacak'}" aria-label="${esc(p.name)} ${wkLabel(d)} ${esc(monthName())}" style="${new Date(y, m - 1, d).getDay() === 0 ? 'margin-right:8px' : ''}">${wkLabel(d)}</button>`; }).join('')}</td>
-      ${activeShifts().map(sf => `<td style="text-align:center"><input data-i="${i}" data-shift="${sf.id}" type="checkbox" ${(p.noShifts || []).includes(sf.id) ? '' : 'checked'} aria-label="${esc(p.name)} ${esc(sf.name)} çalışabilir" style="width:18px;height:18px"></td>`).join('')}
+      ${activeShifts().map(sf => { const v = Scheduler.shiftPref(p, sf.id); return `<td style="text-align:center"><button class="pref ${v}" data-i="${i}" data-shift="${sf.id}" title="${PREF[v][1]} — değiştirmek için tıklayın" aria-label="${esc(p.name)}, ${esc(sf.name)}: ${PREF[v][1]}">${PREF[v][0]}</button></td>`; }).join('')}
       <td style="width:40px"><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(p.name)} sil">🗑</button></td></tr>`).join('') + '</table>'
     : '<div class="empty">Ekipte henüz kimse yok. Yukarıdan ekleyin.</div>';
 }
@@ -436,11 +440,16 @@ $('#addNurse').onsubmit = e => {
 };
 $('#teamList').addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.shift) { const p = data.nurses[t.dataset.i], no = (p.noShifts || []).filter(x => x !== t.dataset.shift); p.noShifts = t.checked ? no : [...no, t.dataset.shift]; return changed(); }
   if (t.dataset.k) { data.nurses[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
 $('#teamList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.mv) return moveMonth(+b.dataset.mv);
+  if (b.dataset.shift) {
+    const p = data.nurses[b.dataset.i], id = b.dataset.shift, next = { yes: 'soft', soft: 'no', no: 'yes' }[Scheduler.shiftPref(p, id)];
+    for (const [k, v] of [['noShifts', 'no'], ['softShifts', 'soft']]) p[k] = [...(p[k] || []).filter(x => x !== id), ...(next === v ? [id] : [])];
+    changed();
+    return document.querySelector(`.pref[data-i="${b.dataset.i}"][data-shift="${id}"]`).focus();
+  }
   if (b.dataset.wkall || b.dataset.wk) {
     const p = data.nurses[b.dataset.i], days = b.dataset.wk ? [+b.dataset.wk] : Scheduler.weekendDays(ym);
     const off = b.dataset.wk ? b.getAttribute('aria-pressed') === 'true' : b.dataset.wkall === 'off';

@@ -4,7 +4,8 @@
    "id": "darq59d",
    "name": "Mine Caner",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -21,7 +22,8 @@
    "id": "fbkhei3",
    "name": "Ayşenur Numanoğlu",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -46,7 +48,8 @@
    "id": "6nuwgqw",
    "name": "Kader Ayçiçek",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -63,7 +66,8 @@
    "id": "uflxnsk",
    "name": "Hatice Kamar",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -80,7 +84,8 @@
    "id": "0krq67m",
    "name": "Abdulkerim Yayik",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -97,7 +102,8 @@
    "id": "5kmv7j8",
    "name": "Ömer Faruk Uçmaz",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -106,7 +112,8 @@
    "id": "kgfkshp",
    "name": "Tuğçe Keskin Arslan",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -115,7 +122,8 @@
    "id": "mvo9nw6",
    "name": "Sıla Öziş",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -124,7 +132,8 @@
    "id": "swqle12",
    "name": "Oktay Babir",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -133,7 +142,8 @@
    "id": "ufzk8hm",
    "name": "Medine Çabuk",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -142,7 +152,8 @@
    "id": "ci81v00",
    "name": "Tansu Kapucuoğlu",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -151,7 +162,8 @@
    "id": "c0p64pr",
    "name": "Sedanur Toptaş",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]
@@ -160,7 +172,8 @@
    "id": "upvyp5s",
    "name": "Berfin Tüzün Pektaş",
    "target": 208,
-   "noShifts": [
+   "noShifts": [],
+   "softShifts": [
     "T",
     "S16"
    ]

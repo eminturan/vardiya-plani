@@ -57,6 +57,9 @@
     return data.nurses.filter(p => sh[(s[p.id] || {})[d]]?.[k]).length;
   }
 
+  // Kişinin bir vardiya türüyle ilişkisi: 'yes' çalışır, 'soft' yalnız gerekirse yazılır, 'no' yazılmaz
+  function shiftPref(p, id) { return (p.noShifts || []).includes(id) ? 'no' : (p.softShifts || []).includes(id) ? 'soft' : 'yes'; }
+
   // d gününden önce kesintisiz çalışılan gün sayısı
   function streak(cells, d, sh) { let c = 0; while (sh[cells[d - 1 - c]]) c++; return c; }
   // Kişinin ay hücrelerine komşu ayların bitişik günlerini ekler (0, -1… ve ay sonu + 1…), kurallar ay geçişinde de işlesin
@@ -98,10 +101,10 @@
       for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) cells[d] = v;
       const days = [];
       for (let d = 1; d <= n; d++) {
-        const ids = usable[d].filter(id => !(p.noShifts || []).includes(id));
+        const ids = usable[d].filter(id => shiftPref(p, id) !== 'no');
         if (!cells[d] && !dayOff(p, ym, d) && ids.length) days.push({ d, ids });
       }
-      return { p, cells: withEdges(data, p, ym, cells), days, hours: 0, target, max: target + rules.maxExtra };
+      return { p, cells: withEdges(data, p, ym, cells), days, soft: new Set(p.softShifts), softs: 0, hours: 0, target, max: target + rules.maxExtra };
     }).filter(q => q.days.length);
     const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
     for (const p of data.nurses) for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
@@ -109,12 +112,13 @@
 
     // Eksik karesel: eksikler tek güne yığılmaz, aya yayılır
     const slot = (d, k) => { const m = need[d][k] - have[d][k]; return m > 0 ? 20 * m * m : 2 * m * m; };
-    const person = q => q.hours < q.target ? 1.5 * (q.target - q.hours) : 0.1 * (q.hours - q.target);
+    // Hedefin altı en pahalı, sonra hedefi aşmak, sonra "gerekirse" vardiyası: 24'çü 9 nöbet (216) yerine 8 nöbet + 16 (208) alır
+    const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) : 0.5 * (q.hours - q.target)) + 1.5 * q.softs * q.softs;
     const pick = a => a[Math.floor(rnd() * a.length)];
     const put = (q, d, id) => {
       const cur = q.cells[d];
-      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; delete q.cells[d]; }
-      if (id) { q.cells[d] = id; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; }
+      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; q.softs -= q.soft.has(cur); delete q.cells[d]; }
+      if (id) { q.cells[d] = id; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; q.softs += q.soft.has(id); }
     };
     const cost = (touched, qs) => {
       let c = 0;
@@ -128,11 +132,15 @@
       const q = pick(people), a = pick(q.days), cur = q.cells[a.d];
       let ch, qs = [q], ds = [a.d];                                     // ch: [kişi, gün, yeni vardiya] listesi
       const kind = rnd();
-      if (!cur || kind < 0.3) {                                         // ekle / çıkar / türünü değiştir
+      if (kind < 0.25) {                                                // kişinin iki gününü birlikte değiştir (ör. 16 + 8 yerine 24)
+        const b = pick(q.days), ida = rnd() < 0.5 ? undefined : pick(a.ids), idb = rnd() < 0.5 ? undefined : pick(b.ids);
+        if (a === b || (ida === cur && idb === q.cells[b.d])) continue;
+        ch = [[q, a.d, ida], [q, b.d, idb]]; ds = [a.d, b.d];
+      } else if (!cur || kind < 0.45) {                                         // ekle / çıkar / türünü değiştir
         const id = cur && rnd() < 0.5 ? undefined : pick(a.ids);
         if (id === cur) continue;
         ch = [[q, a.d, id]];
-      } else if (kind < 0.65) {                                         // aynı kişinin başka gününe taşı
+      } else if (kind < 0.7) {                                         // aynı kişinin başka gününe taşı
         const b = pick(q.days);
         if (q.cells[b.d] || !b.ids.includes(cur)) continue;
         ch = [[q, a.d, undefined], [q, b.d, cur]]; ds = [a.d, b.d];
@@ -170,7 +178,7 @@
         hours[p.id] += sh[c[d]].hours;
         const prev = sh[c[d - 1]];
         if (dayOff(p, ym, d)) issues[p.id + '-' + d] = 'Bu gün çalışmak istemiyor';
-        else if ((p.noShifts || []).includes(c[d])) issues[p.id + '-' + d] = `${sh[c[d]].name} vardiyasında çalışmıyor`;
+        else if (shiftPref(p, c[d]) === 'no') issues[p.id + '-' + d] = `${sh[c[d]].name} vardiyasında çalışmıyor`;
         else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `${prev.hours} saatlik vardiya sonrası dinlenme yok`;
         else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `${data.rules.maxConsecutive} günden fazla art arda çalışma`;
       }
@@ -178,6 +186,6 @@
     return { missing, issues, hours };
   }
 
-  const api = { LEAVE, TRAVEL, PERIODS, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
+  const api = { LEAVE, TRAVEL, PERIODS, shiftPref, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);

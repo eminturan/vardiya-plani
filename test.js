@@ -51,6 +51,24 @@ for (const ym of ['2027-01', '2027-02', '2027-03']) {
 }
 assert.notDeepStrictEqual(S.generate(ekip, '2027-01'), S.generate(ekip, '2027-01'), 'her dağıtım farklı olmalı');
 
+// "Gerekirse": 24 çalışanın saati 8 nöbet + bir 16 ile tam 208'e tamamlanır; 'yazılmaz' olan 24 kimseye yazılmaz
+const esnek = { ...ekip, schedules: {}, nurses: ekip.nurses.map((p, i) => i < 13 ? { ...p, noShifts: [], softShifts: ['T', 'G'] } : p) };
+for (const ym of ['2027-01', '2027-02', '2027-03']) {
+  esnek.schedules[ym] = S.generate(esnek, ym);
+  const r = S.check(esnek, ym), c = esnek.schedules[ym];
+  assert.deepStrictEqual([r.missing, r.issues], [{}, {}], ym + ' esnek: eksik ya da ihlal olmamalı');
+  esnek.nurses.forEach((p, i) => {
+    const v = Object.values(c[p.id]), h = r.hours[p.id];
+    assert(h >= 208 && h <= 216, `${ym} ${p.id}: ${h} saat`);
+    if (i < 13) assert(v.filter(x => x !== 'N').length <= 2, `${ym} ${p.id}: gereğinden fazla 8/16 yazıldı`);
+    else assert(!v.includes('N'), 'istemeyene 24 yazılmamalı');
+  });
+}
+// İzinli 24 çalışan da kalan günlerde hedefine tamamlanır
+esnek.schedules = { '2027-01': { k0: Object.fromEntries([11, 12, 13, 14, 15, 16, 17].map(d => [d, 'IZ'])) } };
+esnek.schedules['2027-01'] = S.generate(esnek, '2027-01');
+assert(S.check(esnek, '2027-01').hours.k0 >= 208, 'izinli kişi hedefe tamamlanmalı');
+
 // Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
 for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
 for (const ym of ['2027-01', '2027-02', '2027-03']) {
