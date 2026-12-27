@@ -1,23 +1,6 @@
 {
  "nurses": [
   {
-   "id": "shtgtqi",
-   "name": "Muhammed Emin Turan",
-   "target": 160,
-   "offDays": {
-    "2026-12": [
-     5,
-     6,
-     12,
-     13,
-     19,
-     20,
-     26,
-     27
-    ]
-   }
-  },
-  {
    "id": "darq59d",
    "name": "Mine Caner",
    "target": 160,
