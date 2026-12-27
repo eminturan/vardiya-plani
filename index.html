@@ -109,6 +109,7 @@
     </nav>
     <div class="grow"></div>
     <span class="status" id="status"><span class="dot"></span><span id="statusText">Yükleniyor…</span></span>
+    <button class="btn" id="reloadBtn" title="Bu tarayıcıdaki kopyayı bırakıp GitHub'daki son kaydı getirir">↻ Son kaydı getir</button>
     <button class="btn pri" id="saveBtn">💾 Kaydet</button>
   </div>
 </header>
@@ -480,6 +481,12 @@ $('#importJson').onchange = async e => {
 };
 
 $('#saveBtn').onclick = save;
+$('#reloadBtn').onclick = async () => {
+  if (dirty && !confirm('Bu tarayıcıdaki kaydedilmemiş değişiklikler silinip GitHub\'daki son kayıt getirilecek. Devam edilsin mi?')) return;
+  try { data = normalize(await loadRemote()); }
+  catch (e) { return alert('Son kayıt alınamadı: ' + e.message + '\n\nBu tarayıcıdaki veriniz olduğu gibi duruyor.'); }
+  dirty = false; localStorage.setItem(LS, JSON.stringify({ data, dirty })); setStatus('Yüklendi'); render(); toast('Son kayıt getirildi');
+};
 function render() { renderPlan(); renderTeam(); renderSettings(); }
 
 /* ---------- Başlangıç ---------- */
