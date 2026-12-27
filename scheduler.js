@@ -310,6 +310,16 @@
     return { missing, excess, issues, hours, counts };
   }
 
-  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, full, quota, leaveShifts, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, fixedDays, generate, clearShifts, check };
+  // Geri al: her değişiklikten önceki hali metin olarak saklar; info: ne değişti, hangi ekranda
+  function history(data, max = 50) {
+    let now = JSON.stringify(data), steps = [];
+    return {
+      size: () => steps.length,
+      push(data, info) { const old = now; now = JSON.stringify(data); if (now !== old) steps = [...steps, { ...info, old }].slice(-max); },
+      undo() { const s = steps.pop(); if (s) { now = s.old; return { ...s, data: JSON.parse(s.old) }; } },
+    };
+  }
+
+  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, full, quota, leaveShifts, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, fixedDays, generate, clearShifts, check, history };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);

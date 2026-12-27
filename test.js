@@ -233,4 +233,19 @@ assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 7: 'YOL', 8: 'YOL', 9: 'YOL
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 6: 'YOL', 7: 'YOL', 8: 'YOL', 9: 'YOL', 10: 'IZ' } } })), ['x-6']);
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 7: 'YOL', 10: 'IZ' } } })), ['x-7']);
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 30: 'YOL', 31: 'YOL' } }, '2027-01': { x: { 1: 'IZ' } } })), []);
+// Geri al: adımlar sondan başa döner, veriyi değiştirmeyen işlem adım sayılmaz, eski adımlar sınırda silinir
+const kayit = { gun: [] }, gecmis = S.history(kayit, 3);
+assert.strictEqual(gecmis.undo(), undefined, 'değişiklik yokken geri alınacak adım olmamalı');
+kayit.gun.push(1); gecmis.push(kayit, { what: 'bir' });
+gecmis.push(kayit, { what: 'boş işlem' });
+kayit.gun.push(2); gecmis.push(kayit, { what: 'iki' });
+assert.strictEqual(gecmis.size(), 2);
+let adim = gecmis.undo();
+assert.deepStrictEqual([adim.what, adim.data], ['iki', { gun: [1] }]);
+adim.data.gun.push(9); gecmis.push(adim.data, { what: 'dokuz' });            // geri aldıktan sonra yapılan değişiklik de geri alınır
+assert.deepStrictEqual(gecmis.undo().data, { gun: [1] });
+adim = gecmis.undo();
+assert.deepStrictEqual([adim.what, adim.data, gecmis.size()], ['bir', { gun: [] }, 0]);
+for (let i = 1; i <= 5; i++) gecmis.push({ gun: [i] }, { what: i });
+assert.deepStrictEqual([gecmis.size(), gecmis.undo().data, gecmis.undo().what, gecmis.undo().data, gecmis.undo()], [3, { gun: [4] }, 4, { gun: [2] }, undefined]);
 console.log('OK');
