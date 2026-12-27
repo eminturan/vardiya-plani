@@ -157,6 +157,11 @@ for (const c of [{ G: 2, T: 1 }, { G: 0, T: 0 }, { G: 1 }]) {
 const elle = sayili({ G: 2, T: 0 }, { schedules: { '2027-01': { k0: { 1: 'N', 5: 'G' }, k13: { 1: 'T' } } } });
 assert.deepStrictEqual(S.check(elle, '2027-01').counts, { k0: ['16: 1/2'] }, 'elle bozulan sayı uyarı vermeli; dağıtılmamış kişi vermez');
 
+// Yalnız vardiyaları temizleme: izin ve yol izni kalır, diğer aylara dokunulmaz
+const temiz = { schedules: { '2027-01': { a: { 1: 'N', 2: 'YOL', 3: 'IZ', 9: 'T' }, b: { 4: 'G' } }, '2027-02': { a: { 1: 'N' } } } };
+S.clearShifts(temiz, '2027-01'); S.clearShifts(temiz, '2027-03');
+assert.deepStrictEqual(temiz.schedules, { '2027-01': { a: { 2: 'YOL', 3: 'IZ' }, b: {} }, '2027-02': { a: { 1: 'N' } } });
+
 // Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
 for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
 for (const ym of ['2027-01', '2027-02', '2027-03']) {

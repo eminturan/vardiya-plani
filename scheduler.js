@@ -245,6 +245,11 @@
     return { out, gaps, score: cost(Object.keys(usable), people) };
   }
 
+  // Ayın vardiyalarını siler; izin ve yol izni kalır
+  function clearShifts(data, ym) {
+    for (const c of Object.values(data.schedules[ym] || {})) for (const d in c) if (c[d] !== LEAVE && c[d] !== TRAVEL) delete c[d];
+  }
+
   // Mevcut çizelgeyi denetler (elle yapılan değişiklikler dahil).
   function check(data, ym) {
     const n = daysIn(ym), sh = shiftMap(data), s = data.schedules[ym] || {};
@@ -291,6 +296,6 @@
     return { missing, excess, issues, hours, counts };
   }
 
-  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, full, quota, leaveShifts, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
+  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, full, quota, leaveShifts, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, clearShifts, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);

@@ -130,7 +130,8 @@
         </div>
         <div class="grow"></div>
         <button class="btn pri" id="autoBtn">✨ Otomatik Dağıt</button>
-        <button class="btn" id="clearBtn">Temizle</button>
+        <button class="btn" id="clearShiftsBtn" title="İzinler, yol izinleri ve istenmeyen günler kalır">Vardiyaları temizle</button>
+        <button class="btn" id="clearBtn" title="Vardiyalar, izinler ve istenmeyen günler silinir">Hepsini temizle</button>
         <button class="btn" id="csvBtn">⬇ Excel (CSV)</button>
         <button class="btn" onclick="print()">🖨 Yazdır</button>
       </div>
@@ -215,7 +216,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=12"></script>
+<script src="scheduler.js?v=13"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -412,6 +413,10 @@ $('#autoBtn').onclick = () => {
   if (has && !confirm('Bu aydaki vardiyalar yeniden dağıtılacak (izinler ve istenmeyen günler korunur). Devam edilsin mi?')) return;
   data.schedules[ym] = Scheduler.generate(data, ym);
   changed(); toast('Dağıtım tamamlandı');
+};
+$('#clearShiftsBtn').onclick = () => {
+  if (!confirm(monthName() + ' vardiyaları silinsin mi? İzinler, yol izinleri ve çalışılmak istenmeyen günler kalır.')) return;
+  Scheduler.clearShifts(data, ym); changed(); toast('Vardiyalar temizlendi');
 };
 $('#clearBtn').onclick = () => {
   if (!confirm('Bu aydaki tüm vardiyalar, izinler ve çalışılmak istenmeyen günler (hafta sonu seçimleri dahil) silinsin mi?')) return;
