@@ -165,7 +165,7 @@
     </div>
     <div class="card">
       <h2>Günlük ihtiyaç</h2>
-      <p class="hint">Aynı anda en az kaç kişi çalışmalı. 24 saat çalışan hem gündüze hem geceye sayılır.</p>
+      <p class="hint">Aynı anda tam kaç kişi çalışmalı. Otomatik Dağıt bu sayıyı <b>aşmaz</b>. 24 saat çalışan hem gündüze hem geceye sayılır.</p>
       <table class="form" id="needTable" style="max-width:480px">
           <tr><th></th><th>Hafta içi</th><th>Hafta sonu</th></tr>
           <tr><td><b>Gündüz</b></td><td><input type="number" min="0" data-need="day.weekday" aria-label="Gündüz hafta içi"> kişi</td><td><input type="number" min="0" data-need="day.weekend" aria-label="Gündüz hafta sonu"> kişi</td></tr>
@@ -209,7 +209,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=7"></script>
+<script src="scheduler.js?v=8"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -314,7 +314,7 @@ function renderPlan() {
   const wd = d => new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
   const we = d => Scheduler.isWeekend(ym, d) ? 'we' : '';
   let h = '<div class="scroll"><table class="grid"><thead><tr><th class="name">Hemşire</th>';
-  h += days.map(d => `<th class="${we(d)} ${chk.missing[d] ? 'short' : ''}" title="${esc((chk.missing[d] || []).join('\n'))}">${d}<small>${wd(d)}</small></th>`).join('');
+  h += days.map(d => `<th class="${we(d)} ${chk.missing[d] || chk.excess[d] ? 'short' : ''}" title="${esc([...(chk.missing[d] || []), ...(chk.excess[d] || [])].join('\n'))}">${d}<small>${wd(d)}</small></th>`).join('');
   h += '<th class="tot" style="position:sticky;top:0;z-index:3">Saat</th></tr></thead><tbody>';
   for (const p of data.nurses) {
     const c = s[p.id] || {};
@@ -331,18 +331,19 @@ function renderPlan() {
   for (const [k, name] of Object.entries(Scheduler.PERIODS)) {
     h += `<tr><td class="name">${name} (kişi/ihtiyaç)</td>` + days.map(d => {
       const need = Scheduler.needOf(data, ym, d, k), have = Scheduler.haveOf(data, ym, d, k);
-      return `<td class="${we(d)} ${have < need ? 'short' : ''}">${have}/${need}</td>`;
+      return `<td class="${we(d)} ${have !== need ? 'short' : ''}">${have}/${need}</td>`;
     }).join('') + '<td class="tot"></td></tr>';
   }
   h += '</tfoot></table></div>';
   $('#gridWrap').innerHTML = h;
   const planned = Object.values(chk.hours).some(Boolean);
   const low = data.nurses.filter(p => planned && chk.hours[p.id] < p.target), high = data.nurses.filter(p => +p.target && chk.hours[p.id] > p.target + data.rules.maxExtra);
-  const short = Object.keys(chk.missing), iss = Object.keys(chk.issues).length;
+  const short = Object.keys(chk.missing), over = Object.keys(chk.excess), iss = Object.keys(chk.issues).length;
   $('#warn').innerHTML = [
     short.length ? `⚠ <b>${short.length} günde personel eksik</b> (kırmızı sütunlar): ${short.slice(0, 8).join(', ')}${short.length > 8 ? '…' : ''}. Ekibe kişi ekleyin veya ihtiyacı azaltın.` : '',
+    over.length ? `⚠ <b>${over.length} günde ihtiyaçtan fazla kişi var:</b> ${over.slice(0, 8).join(', ')}${over.length > 8 ? '…' : ''}` : '',
     iss ? `⚠ <b>${iss} hücrede kural ihlali</b> (kırmızı çerçeveli) — üzerine gelince nedeni görünür.` : '',
-    low.length ? `⚠ <b>${low.length} kişi aylık hedefinin altında:</b> ${low.slice(0, 5).map(p => esc(p.name)).join(', ')}${low.length > 5 ? '…' : ''}` : '',
+    low.length ? `⚠ <b>${low.length} kişi aylık hedefinin altında:</b> ${low.slice(0, 5).map(p => esc(p.name)).join(', ')}${low.length > 5 ? '…' : ''}${short.length ? '' : ' — günlük kişi sınırı dolu olduğu için daha fazla vardiya yazılamaz; eksik saat ekibe eşit dağıtılır.'}` : '',
     high.length ? `⚠ <b>${high.length} kişi izin verilen saatin üstünde:</b> ${high.slice(0, 5).map(p => esc(p.name)).join(', ')}${high.length > 5 ? '…' : ''}` : '',
   ].filter(Boolean).join('<br>');
 }

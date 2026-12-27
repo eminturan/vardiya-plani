@@ -90,11 +90,14 @@
 
   // İzin ve yol izinleri korunur, diğer tüm hücreler yeniden dağıtılır.
   // Rastgele değişiklikler dener, çizelgeyi iyileştirenleri tutar (benzetimli tavlama). Sıkı kurallar hiç bozulmaz:
-  // izin, istenmeyen gün/vardiya, dinlenme, art arda sınırı ve hedef + maxExtra saat tavanı.
-  // Kalanı puanlanır: önce boş vardiyalar dolar, sonra herkes hedef saatine ulaşır (gerekirse ihtiyaç fazlası yazılır).
+  // izin, istenmeyen gün/vardiya, dinlenme, art arda sınırı, hedef + maxExtra saat tavanı ve günlük kişi sayısı (ihtiyaç aynı zamanda üst sınırdır).
+  // Kalanı puanlanır: önce boş vardiyalar dolar, sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
   function generate(data, ym, rnd = Math.random) {
-    let best;                                                           // birkaç bağımsız denemenin en iyisi
-    for (let k = 0; k < 4; k++) { const r = attempt(data, ym, rnd); if (!best || r.score < best.score) best = r; }
+    let best;                                                           // 4 bağımsız denemenin en iyisi; boş vardiya kaldıysa 8'e kadar dener
+    for (let k = 0; k < 4 || (k < 8 && best.gaps); k++) {
+      const r = attempt(data, ym, rnd);
+      if (!best || r.gaps < best.gaps || (r.gaps === best.gaps && r.score < best.score)) best = r;
+    }
     return best.out;
   }
   function attempt(data, ym, rnd) {
@@ -119,12 +122,12 @@
     }).filter(q => q.days.length);
     const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
     for (const p of data.nurses) for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
-    if (!people.length) return { out, score: 0 };
+    if (!people.length) return { out, gaps: 0, score: 0 };
 
     // Eksik karesel: eksikler tek güne yığılmaz, aya yayılır
-    const slot = (d, k) => { const m = need[d][k] - have[d][k]; return m > 0 ? 20 * m * m : 2 * m * m; };
-    // Hedefin altı en pahalı, sonra hedefi aşmak, sonra "gerekirse" vardiyası: 24'çü 9 nöbet (216) yerine 8 nöbet + 16 (208) alır
-    const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) : 0.5 * (q.hours - q.target)) + 1.5 * q.softs * q.softs;
+    const slot = (d, k) => { const m = need[d][k] - have[d][k]; return 20 * m * m; };
+    // Hedefin altı en pahalı ve karesel (eksik saat tek kişide toplanmasın), sonra hedefi aşmak, sonra "gerekirse" vardiyası: 24'çü 9 nöbet (216) yerine 8 nöbet + 16 (208) alır
+    const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) + 0.05 * (q.target - q.hours) ** 2 : 0.5 * (q.hours - q.target)) + 1.5 * q.softs * q.softs;
     const pick = a => a[Math.floor(rnd() * a.length)];
     const put = (q, d, id) => {
       const cur = q.cells[d];
@@ -137,21 +140,30 @@
       for (const q of qs) c += person(q);
       return c;
     };
-    const STEPS = 250000;
+    const at = {};                                                      // gün → o gün çalışabilecekler
+    for (const q of people) for (const a of q.days) (at[a.d] = at[a.d] || []).push([q, a]);
+    const same = (ch, d) => ks.every(k => ch.reduce((t, [x, , id]) => t + !!(sh[id] || {})[k] - !!(sh[x.cells[d]] || {})[k], 0) === 0);
+    const STEPS = 400000;
     for (let i = 0; i < STEPS; i++) {
       const T = 40 * Math.pow(0.005, i / STEPS);
       const q = pick(people), a = pick(q.days), cur = q.cells[a.d];
       let ch, qs = [q], ds = [a.d];                                     // ch: [kişi, gün, yeni vardiya] listesi
       const kind = rnd();
-      if (kind < 0.25) {                                                // kişinin iki gününü birlikte değiştir (ör. 16 + 8 yerine 24)
+      if (kind < 0.4) {                                                 // aynı gün 3 kişi arasında yeniden paylaştır (ör. bir 24 yerine iki kişiye 8 + 16)
+        const trio = [[q, a], pick(at[a.d]), pick(at[a.d])];
+        if (trio[1][0] === q || trio[2][0] === q || trio[1][0] === trio[2][0]) continue;
+        ch = trio.map(([x, b]) => [x, a.d, rnd() < 0.4 ? undefined : pick(b.ids)]);
+        if (!same(ch, a.d)) continue;
+        qs = trio.map(t => t[0]);
+      } else if (kind < 0.55) {                                                // kişinin iki gününü birlikte değiştir (ör. 16 + 8 yerine 24)
         const b = pick(q.days), ida = rnd() < 0.5 ? undefined : pick(a.ids), idb = rnd() < 0.5 ? undefined : pick(b.ids);
         if (a === b || (ida === cur && idb === q.cells[b.d])) continue;
         ch = [[q, a.d, ida], [q, b.d, idb]]; ds = [a.d, b.d];
-      } else if (!cur || kind < 0.45) {                                         // ekle / çıkar / türünü değiştir
+      } else if (!cur || kind < 0.7) {                                         // ekle / çıkar / türünü değiştir
         const id = cur && rnd() < 0.5 ? undefined : pick(a.ids);
         if (id === cur) continue;
         ch = [[q, a.d, id]];
-      } else if (kind < 0.7) {                                         // aynı kişinin başka gününe taşı
+      } else if (kind < 0.85) {                                        // aynı kişinin başka gününe taşı
         const b = pick(q.days);
         if (q.cells[b.d] || !b.ids.includes(cur)) continue;
         ch = [[q, a.d, undefined], [q, b.d, cur]]; ds = [a.d, b.d];
@@ -162,22 +174,25 @@
       }
       const undo = ch.map(([x, d]) => [x, d, x.cells[d]]), before = cost(ds, qs);
       ch.forEach(c => put(...c));
-      const ok = ch.every(([x, d, id]) => !id || (x.hours <= x.max && fits(x.cells, d, sh, rules)));
+      const ok = ch.every(([x, d, id]) => !id || (x.hours <= x.max && fits(x.cells, d, sh, rules)))
+        && ds.every(d => ks.every(k => have[d][k] <= need[d][k]));
       const delta = ok ? cost(ds, qs) - before : Infinity;
       if (delta > 0 && rnd() >= Math.exp(-delta / T)) undo.reverse().forEach(c => put(...c));
     }
     for (const q of people) for (let d = 1; d <= n; d++) if (sh[q.cells[d]]) out[q.p.id][d] = q.cells[d];
-    return { out, score: cost(Object.keys(usable), people) };
+    let gaps = 0; for (let d = 1; d <= n; d++) for (const k of ks) gaps += need[d][k] - have[d][k];
+    return { out, gaps, score: cost(Object.keys(usable), people) };
   }
 
   // Mevcut çizelgeyi denetler (elle yapılan değişiklikler dahil).
   function check(data, ym) {
     const n = daysIn(ym), sh = shiftMap(data), s = data.schedules[ym] || {};
-    const missing = {}, issues = {}, hours = {};
+    const missing = {}, excess = {}, issues = {}, hours = {};
     for (let d = 1; d <= n; d++) {
       for (const k in PERIODS) {
         const m = needOf(data, ym, d, k) - haveOf(data, ym, d, k);
         if (m > 0) (missing[d] = missing[d] || []).push(`${PERIODS[k]}: ${m} eksik`);
+        if (m < 0) (excess[d] = excess[d] || []).push(`${PERIODS[k]}: ${-m} fazla`);
       }
     }
     for (const p of data.nurses) {
@@ -195,7 +210,7 @@
         else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `${data.rules.maxConsecutive} günden fazla art arda çalışma`;
       }
     }
-    return { missing, issues, hours };
+    return { missing, excess, issues, hours };
   }
 
   const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };

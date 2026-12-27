@@ -33,7 +33,13 @@ for (let run = 0; run < 5; run++) {
   for (const h of Object.values(r.hours)) assert(h >= 120 && h <= 136, 'saat hedef aralığında olmalı: ' + h);
 }
 
-// Gerçek ekip düzeni: 13 kişi yalnız 24, 6 kişi 8/16; her gün gündüz 5, gece 5 kişi; herkes 208–216 saat
+// İhtiyaç aynı zamanda üst sınır: hiçbir dönemde fazla kişi olmaz; yetmeyen saat herkese eşit dağılır
+function sinirVeDenge(d, ym, fark) {
+  const r = S.check(d, ym), h = Object.values(r.hours);
+  assert.deepStrictEqual(r.excess, {}, ym + ' ihtiyaçtan fazla kişi olmamalı');
+  assert(Math.max(...h) - Math.min(...h) <= fark, `${ym} saatler dengeli olmalı: ${h}`);
+}
+// Gerçek ekip düzeni: 13 kişi yalnız 24, 6 kişi 8/16; her gün gündüz tam 5, gece tam 5 kişi
 const ekip = {
   nurses: Array.from({ length: 19 }, (_, i) => ({ id: 'k' + i, target: 208, noShifts: i < 13 ? ['T', 'G'] : ['N'] })),
   shifts: [{ id: 'T', name: '8', hours: 8 }, { id: 'G', name: '16', hours: 16 }, { id: 'N', name: '24', hours: 24 }],
@@ -46,28 +52,28 @@ for (const ym of ['2027-01', '2027-02', '2027-03']) {
   ekip.schedules[ym] = S.generate(ekip, ym);
   const r = S.check(ekip, ym);
   assert.deepStrictEqual(r.issues, {}, ym + ' kural ihlali olmamalı');
-  for (const [id, h] of Object.entries(r.hours)) assert(h >= 208 && h <= 216, `${ym} ${id}: ${h} saat`);
+  sinirVeDenge(ekip, ym, 24); // yalnız 24 yazılabilen kişinin saati 24'er değişir
   assert.deepStrictEqual(r.missing, {}, ym + ' gündüz ve gece 5 kişi olmalı');
 }
 assert.notDeepStrictEqual(S.generate(ekip, '2027-01'), S.generate(ekip, '2027-01'), 'her dağıtım farklı olmalı');
 
-// "Gerekirse": 24 çalışanın saati 8 nöbet + bir 16 ile tam 208'e tamamlanır; 'yazılmaz' olan 24 kimseye yazılmaz
+// "Gerekirse": 24 çalışana 8/16 yalnız saatini tamamlamak için, az sayıda yazılır; 'yazılmaz' olan 24 kimseye yazılmaz
 const esnek = { ...ekip, schedules: {}, nurses: ekip.nurses.map((p, i) => i < 13 ? { ...p, noShifts: [], softShifts: ['T', 'G'] } : p) };
 for (const ym of ['2027-01', '2027-02', '2027-03']) {
   esnek.schedules[ym] = S.generate(esnek, ym);
   const r = S.check(esnek, ym), c = esnek.schedules[ym];
   assert.deepStrictEqual([r.missing, r.issues], [{}, {}], ym + ' esnek: eksik ya da ihlal olmamalı');
   esnek.nurses.forEach((p, i) => {
-    const v = Object.values(c[p.id]), h = r.hours[p.id];
-    assert(h >= 208 && h <= 216, `${ym} ${p.id}: ${h} saat`);
+    const v = Object.values(c[p.id]);
     if (i < 13) assert(v.filter(x => x !== 'N').length <= 2, `${ym} ${p.id}: gereğinden fazla 8/16 yazıldı`);
     else assert(!v.includes('N'), 'istemeyene 24 yazılmamalı');
   });
+  sinirVeDenge(esnek, ym, 16);
 }
-// İzinli 24 çalışan da kalan günlerde hedefine tamamlanır
+// İzinli 24 çalışan da kalan günlerde diğerleriyle aynı saate tamamlanır
 esnek.schedules = { '2027-01': { k0: Object.fromEntries([11, 12, 13, 14, 15, 16, 17].map(d => [d, 'IZ'])) } };
 esnek.schedules['2027-01'] = S.generate(esnek, '2027-01');
-assert(S.check(esnek, '2027-01').hours.k0 >= 208, 'izinli kişi hedefe tamamlanmalı');
+sinirVeDenge(esnek, '2027-01', 16);
 
 // Cuma ve pazartesi izinliyse aradaki hafta sonu da izin (8 Ocak 2027 cuma, 11 Ocak pazartesi)
 const izin = c => ({ ...esnek, schedules: c });
@@ -101,6 +107,10 @@ assert.deepStrictEqual(Object.keys(S.check(art, '2027-02').issues), ['k0-2'], 'a
 ekip.schedules['2027-04'] = { k0: { 1: 'N' }, k13: { 1: 'G' }, k14: { 1: 'T' }, k15: { 1: 'T' } };
 assert.deepStrictEqual([S.haveOf(ekip, '2027-04', 1, 'day'), S.haveOf(ekip, '2027-04', 1, 'night')], [3, 2]);
 assert.deepStrictEqual(S.check(ekip, '2027-04').missing[1], ['Gündüz: 2 eksik', 'Gece: 3 eksik']);
+
+// Elle sınırdan fazla kişi yazılırsa uyarı verir
+const fazla = { ...ekip, schedules: { '2027-04': Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['k' + i, { 1: 'N' }])) } };
+assert.deepStrictEqual(S.check(fazla, '2027-04').excess, { 1: ['Gündüz: 1 fazla', 'Gece: 1 fazla'] });
 
 // Elle yapılan hatalı atama yakalanmalı
 data.schedules['2026-12'] = { n5: { 4: 'N', 5: 'T' } };
