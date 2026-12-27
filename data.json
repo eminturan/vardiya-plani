@@ -16,6 +16,209 @@
      27
     ]
    }
+  },
+  {
+   "id": "darq59d",
+   "name": "Mine Caner",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "7o37pvy",
+   "name": "Hatice Al",
+   "target": 160,
+   "noShifts": [
+    "Y",
+    "S12",
+    "S24"
+   ]
+  },
+  {
+   "id": "fbkhei3",
+   "name": "Ayşenur Numanoğlu",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "4u7a5q5",
+   "name": "Gülşah Balaban",
+   "target": 160,
+   "noShifts": [
+    "Y",
+    "S12",
+    "S24"
+   ]
+  },
+  {
+   "id": "64b5tuu",
+   "name": "Seda Keskin",
+   "target": 160,
+   "noShifts": [
+    "Y",
+    "S12",
+    "S24"
+   ]
+  },
+  {
+   "id": "6nuwgqw",
+   "name": "Kader Ayçiçek",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "c8igxoe",
+   "name": "Buse Özdaş",
+   "target": 160,
+   "noShifts": [
+    "Y",
+    "S12",
+    "S24"
+   ]
+  },
+  {
+   "id": "uflxnsk",
+   "name": "Hatice Kamar",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "pgid52p",
+   "name": "Büşra Bozayla",
+   "target": 160,
+   "noShifts": [
+    "Y",
+    "S12",
+    "S24"
+   ]
+  },
+  {
+   "id": "0krq67m",
+   "name": "Abdulkerim Yayik",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "n1nct7r",
+   "name": "Duygu Kaçak",
+   "target": 160,
+   "noShifts": [
+    "Y",
+    "S12",
+    "S24"
+   ]
+  },
+  {
+   "id": "5kmv7j8",
+   "name": "Ömer Faruk Uçmaz",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "kgfkshp",
+   "name": "Tuğçe Keskin Arslan",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "mvo9nw6",
+   "name": "Sıla Öziş",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "swqle12",
+   "name": "Oktay Babir",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "ufzk8hm",
+   "name": "Medine Çabuk",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "ci81v00",
+   "name": "Tansu Kapucuoğlu",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "c0p64pr",
+   "name": "Sedanur Toptaş",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
+  },
+  {
+   "id": "upvyp5s",
+   "name": "Berfin Tüzün Pektaş",
+   "target": 160,
+   "noShifts": [
+    "T",
+    "Y",
+    "S12",
+    "S16"
+   ]
   }
  ],
  "shifts": [
