@@ -43,6 +43,13 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
   .row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
   #shiftList, #teamList { overflow-x: auto; }
+  .rules { max-width: 640px; }
+  .rules label { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .rules label:first-child { border-top: 0; }
+  .rules b, .rules small { display: block; }
+  .rules b { font-weight: 600; }
+  .rules small { font-size: 13px; color: var(--mute); }
+  .rules .val { flex: none; width: 124px; color: var(--mute); }
   .empty { text-align: center; padding: 40px; color: var(--mute); }
 
   /* Çizelge */
@@ -154,11 +161,11 @@
     </div>
     <div class="card">
       <h2>Kurallar</h2>
-      <div class="row">
-        <label>Bu saat ve üzeri vardiyadan sonra 1 gün dinlenme<input type="number" min="1" id="restAfter"></label>
-        <label>Art arda en fazla çalışma günü<input type="number" min="1" id="maxCons"></label>
-        <label>Art arda en fazla istenmeyen gün (hafta sonu dahil)<input type="number" min="1" id="maxOff"></label>
-        <label>İzinden önce en fazla yol izni günü<input type="number" min="1" id="maxTravel"></label>
+      <div class="rules">
+        <label><span><b>Nöbet sonrası dinlenme</b><small>Bu saat ve üzeri çalışan kişiye ertesi gün vardiya yazılmaz.</small></span><span class="val"><input type="number" min="1" id="restAfter"> saat</span></label>
+        <label><span><b>Art arda çalışma</b><small>Bir kişi üst üste en fazla bu kadar gün çalışır.</small></span><span class="val"><input type="number" min="1" id="maxCons"> gün</span></label>
+        <label><span><b>Art arda istenmeyen gün</b><small>Üst üste en fazla bu kadar gün “çalışmak istemiyor” girilebilir, hafta sonu dahil.</small></span><span class="val"><input type="number" min="1" id="maxOff"> gün</span></label>
+        <label><span><b>Yol izni</b><small>İznin hemen öncesinde en fazla bu kadar gün boş bırakılabilir.</small></span><span class="val"><input type="number" min="1" id="maxTravel"> gün</span></label>
       </div>
     </div>
     <div class="card">
