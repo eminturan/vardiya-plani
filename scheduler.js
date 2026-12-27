@@ -48,39 +48,88 @@
   // shortcut: önceki ayın son günleri hesaba katılmıyor; ay geçişlerinde kural gerekirse eklenir.
   function streak(cells, d, sh) { let c = 0; while (d - 1 - c >= 1 && sh[cells[d - 1 - c]]) c++; return c; }
 
-  function canWork(cells, d, sh, rules) {
-    if (cells[d]) return false;                                         // izinli ya da zaten atanmış
-    const prev = sh[cells[d - 1]];
+  // d günündeki vardiya komşu günlerle birlikte kurallara uyuyor mu
+  function fits(cells, d, sh, rules) {
+    const prev = sh[cells[d - 1]], next = sh[cells[d + 1]];
     if (prev && prev.hours >= rules.restAfter) return false;            // uzun nöbetin ertesi günü dinlenme
-    if (streak(cells, d, sh) >= rules.maxConsecutive) return false;     // art arda çalışma sınırı
-    return true;
+    if (next && sh[cells[d]].hours >= rules.restAfter) return false;
+    let after = 0; while (sh[cells[d + 1 + after]]) after++;
+    return streak(cells, d, sh) + 1 + after <= rules.maxConsecutive;    // art arda çalışma sınırı
   }
 
   // İzin ve yol izinleri korunur, diğer tüm hücreler yeniden dağıtılır.
+  // Rastgele değişiklikler dener, çizelgeyi iyileştirenleri tutar (benzetimli tavlama). Sıkı kurallar hiç bozulmaz:
+  // izin, istenmeyen gün/vardiya, dinlenme, art arda sınırı ve hedef + maxExtra saat tavanı.
+  // Kalanı puanlanır: önce boş vardiyalar dolar, sonra herkes hedef saatine ulaşır (gerekirse ihtiyaç fazlası yazılır).
   function generate(data, ym, rnd = Math.random) {
-    const n = daysIn(ym), sh = shiftMap(data), old = data.schedules[ym] || {};
-    const out = {}, hours = {};
-    for (const p of data.nurses) {
-      out[p.id] = {}; hours[p.id] = 0;
-      for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
-    }
-    const order = data.shifts.filter(x => x.active !== false).sort((a, b) => b.hours - a.hours);  // uzun vardiyalar önce yerleşir
-    const load = p => hours[p.id] / (p.target || 1);
+    let best;                                                           // birkaç bağımsız denemenin en iyisi
+    for (let k = 0; k < 4; k++) { const r = attempt(data, ym, rnd); if (!best || r.score < best.score) best = r; }
+    return best.out;
+  }
+  function attempt(data, ym, rnd) {
+    const n = daysIn(ym), sh = shiftMap(data), rules = data.rules, old = data.schedules[ym] || {};
+    const need = {}, have = {}, usable = {};                            // gün → vardiya → kişi sayısı
     for (let d = 1; d <= n; d++) {
-      const we = isWeekend(ym, d);
-      for (const s of order) {
-        let need = +(we ? s.weekend : s.weekday) || 0;
-        if (!need) continue;
-        // yük oranı en düşük olan önce; eşitlikte rastgele
-        const cands = data.nurses.filter(p => !dayOff(p, ym, d) && !(p.noShifts || []).includes(s.id) && canWork(out[p.id], d, sh, data.rules))
-          .map(p => ({ p, r: rnd() })).sort((a, b) => load(a.p) - load(b.p) || a.r - b.r);
-        for (const { p } of cands) {
-          if (!need) break;
-          out[p.id][d] = s.id; hours[p.id] += s.hours; need--;
-        }
-      }
+      need[d] = {}; have[d] = {};
+      for (const s of data.shifts) { need[d][s.id] = s.active === false ? 0 : +(isWeekend(ym, d) ? s.weekend : s.weekday) || 0; have[d][s.id] = 0; }
+      usable[d] = data.shifts.filter(s => need[d][s.id] > 0).map(s => s.id);
     }
-    return out;
+    const people = data.nurses.map(p => {
+      const cells = {}, target = +p.target || 0;
+      for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) cells[d] = v;
+      const days = [];
+      for (let d = 1; d <= n; d++) {
+        const ids = usable[d].filter(id => !(p.noShifts || []).includes(id));
+        if (!cells[d] && !dayOff(p, ym, d) && ids.length) days.push({ d, ids });
+      }
+      return { p, cells, days, hours: 0, target, max: target + rules.maxExtra };
+    }).filter(q => q.days.length);
+    const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
+    for (const p of data.nurses) for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
+    if (!people.length) return { out, score: 0 };
+
+    // Eksik karesel: eksikler tek güne yığılmaz, aya yayılır
+    const slot = (d, id) => { const m = need[d][id] - have[d][id]; return m > 0 ? 1.25 * sh[id].hours * m * m : 2 * m * m; };
+    const person = q => q.hours < q.target ? 1.5 * (q.target - q.hours) : 0.1 * (q.hours - q.target);
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const put = (q, d, id) => {
+      const cur = q.cells[d];
+      if (cur) { have[d][cur]--; q.hours -= sh[cur].hours; delete q.cells[d]; }
+      if (id) { q.cells[d] = id; have[d][id]++; q.hours += sh[id].hours; }
+    };
+    const cost = (touched, qs) => {
+      let c = 0;
+      for (const d of touched) for (const id of usable[d]) c += slot(d, id);
+      for (const q of qs) c += person(q);
+      return c;
+    };
+    const STEPS = 250000;
+    for (let i = 0; i < STEPS; i++) {
+      const T = 40 * Math.pow(0.005, i / STEPS);
+      const q = pick(people), a = pick(q.days), cur = q.cells[a.d];
+      let ch, qs = [q], ds = [a.d];                                     // ch: [kişi, gün, yeni vardiya] listesi
+      const kind = rnd();
+      if (!cur || kind < 0.3) {                                         // ekle / çıkar / türünü değiştir
+        const id = cur && rnd() < 0.5 ? undefined : pick(a.ids);
+        if (id === cur) continue;
+        ch = [[q, a.d, id]];
+      } else if (kind < 0.65) {                                         // aynı kişinin başka gününe taşı
+        const b = pick(q.days);
+        if (q.cells[b.d] || !b.ids.includes(cur)) continue;
+        ch = [[q, a.d, undefined], [q, b.d, cur]]; ds = [a.d, b.d];
+      } else {                                                          // aynı gün başka kişiye devret
+        const r = pick(people), b = r.days.find(x => x.d === a.d);
+        if (r === q || !b || r.cells[a.d] || !b.ids.includes(cur)) continue;
+        ch = [[q, a.d, undefined], [r, a.d, cur]]; qs = [q, r];
+      }
+      const undo = ch.map(([x, d]) => [x, d, x.cells[d]]), before = cost(ds, qs);
+      ch.forEach(c => put(...c));
+      const ok = ch.every(([x, d, id]) => !id || (x.hours <= x.max && fits(x.cells, d, sh, rules)));
+      const delta = ok ? cost(ds, qs) - before : Infinity;
+      if (delta > 0 && rnd() >= Math.exp(-delta / T)) undo.reverse().forEach(c => put(...c));
+    }
+    for (const q of people) out[q.p.id] = q.cells;
+    return { out, score: cost(Object.keys(usable), people) };
   }
 
   // Mevcut çizelgeyi denetler (elle yapılan değişiklikler dahil).

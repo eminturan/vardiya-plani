@@ -21,7 +21,8 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 - Yol izni, iznin hemen öncesindeki en fazla 3 gün olabilir (ayarlanabilir).
 - Ayarlardaki saat ve üzeri vardiyadan (varsayılan 16) sonraki gün dinlenme.
 - Art arda en fazla N gün çalışma (varsayılan 5).
-- Uzun vardiyalar önce yerleşir; her vardiya, hedef saatine göre en az yüklü hemşireye verilir, eşitlikte rastgele seçilir.
+- Herkes aylık hedef saatine (varsayılan 208) ulaşır, boş vardiyaların dolması için gerekirse en fazla 8 saat aşar (ayarlanabilir). Hedefe ulaşmak için bazı günlere ihtiyaçtan fazla kişi yazılabilir.
+- Her dağıtım rastgele farklı çıkar; kurallar korunur, eksikler aya yayılır.
 - Karşılanamayan günler ve kural ihlalleri kırmızıyla gösterilir.
 
 Not: Planı herkes linkten görebilir; değiştirip kaydetmek için token gerekir. Token yalnızca o tarayıcıda saklanır.

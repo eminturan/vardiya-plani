@@ -142,10 +142,10 @@
   <section id="tab-team" class="hide">
     <div class="card">
       <h2>Ekip</h2>
-      <p class="hint">Aylık hedef saat, dağıtımda yükü dengelemek için kullanılır (ör. 160 saat). Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
+      <p class="hint">Aylık hedef saat, kişinin o ay en az çalışacağı saattir. Vardiyaların dolması için gerekirse Ayarlar'daki fazla saat kadar üstüne çıkılır. Mavi hafta sonu günleri kişinin o ay çalışabileceği günlerdir; tıklayınca çalışmayacak olarak işaretlenir (her ay ayrı). Hafta içi istenmeyen günler Çizelge'den girilir. Vardiya sütunlarında işaretli olanlar o kişinin çalışabileceği vardiyalardır; işareti kaldırılan vardiya o kişiye yazılmaz.</p>
       <form class="row" id="addNurse" style="margin-bottom:14px">
         <label>Ad Soyad<input name="name" required placeholder="Ayşe Yılmaz" style="width:240px"></label>
-        <label>Aylık hedef saat<input name="target" type="number" min="0" value="160"></label>
+        <label>Aylık hedef saat<input name="target" type="number" min="0" value="208"></label>
         <button class="btn pri">+ Ekle</button>
       </form>
       <div id="teamList"></div>
@@ -163,6 +163,7 @@
     <div class="card">
       <h2>Kurallar</h2>
       <div class="rules">
+        <label><span><b>Hedefin üstüne çıkma</b><small>Vardiyaların dolması için kişi aylık hedefini en fazla bu kadar aşabilir (208 + 8 = 216).</small></span><span class="val"><input type="number" min="0" id="maxExtra"> saat</span></label>
         <label><span><b>Nöbet sonrası dinlenme</b><small>Bu saat ve üzeri çalışan kişiye ertesi gün vardiya yazılmaz.</small></span><span class="val"><input type="number" min="1" id="restAfter"> saat</span></label>
         <label><span><b>Art arda çalışma</b><small>Bir kişi üst üste en fazla bu kadar gün çalışır.</small></span><span class="val"><input type="number" min="1" id="maxCons"> gün</span></label>
         <label><span><b>Art arda istenmeyen gün</b><small>Üst üste en fazla bu kadar gün “çalışmak istemiyor” girilebilir, hafta sonu dahil.</small></span><span class="val"><input type="number" min="1" id="maxOff"> gün</span></label>
@@ -196,7 +197,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=2"></script>
+<script src="scheduler.js?v=3"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -206,7 +207,7 @@ const DEFAULT = {
     { id: 'S16', code: '16', name: 'Gece',          hours: 16, color: '#ea580c', weekday: 0, weekend: 0 },
     { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', weekday: 1, weekend: 1 },
   ],
-  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3 },
+  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8 },
   schedules: {},
 };
 // Eski kayıtlarda bulunmayan ayarları tamamlar
@@ -310,7 +311,7 @@ function renderPlan() {
       return `<td class="cell ${we(d)} ${c[d] === LEAVE || c[d] === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (off ? 'Çalışmak istemiyor' : ''))}">${off ? '–' : cellHtml(c[d])}</td>`;
     }).join('');
     const hr = chk.hours[p.id], t = +p.target || 0;
-    h += `<td class="tot ${t && hr > t ? 'over' : t && hr < t - 8 ? 'under' : ''}">${hr} / ${t}</td></tr>`;
+    h += `<td class="tot ${t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''}">${hr} / ${t}</td></tr>`;
   }
   h += '</tbody><tfoot>';
   for (const sf of activeShifts().filter(x => +x.weekday || +x.weekend)) {
@@ -322,10 +323,14 @@ function renderPlan() {
   }
   h += '</tfoot></table></div>';
   $('#gridWrap').innerHTML = h;
+  const planned = Object.values(chk.hours).some(Boolean);
+  const low = data.nurses.filter(p => planned && chk.hours[p.id] < p.target), high = data.nurses.filter(p => +p.target && chk.hours[p.id] > p.target + data.rules.maxExtra);
   const short = Object.keys(chk.missing), iss = Object.keys(chk.issues).length;
   $('#warn').innerHTML = [
     short.length ? `⚠ <b>${short.length} günde personel eksik</b> (kırmızı sütunlar): ${short.slice(0, 8).join(', ')}${short.length > 8 ? '…' : ''}. Ekibe kişi ekleyin veya ihtiyacı azaltın.` : '',
     iss ? `⚠ <b>${iss} hücrede kural ihlali</b> (kırmızı çerçeveli) — üzerine gelince nedeni görünür.` : '',
+    low.length ? `⚠ <b>${low.length} kişi aylık hedefinin altında:</b> ${low.slice(0, 5).map(p => esc(p.name)).join(', ')}${low.length > 5 ? '…' : ''}` : '',
+    high.length ? `⚠ <b>${high.length} kişi izin verilen saatin üstünde:</b> ${high.slice(0, 5).map(p => esc(p.name)).join(', ')}${high.length > 5 ? '…' : ''}` : '',
   ].filter(Boolean).join('<br>');
 }
 
@@ -452,7 +457,7 @@ function renderSettings() {
       <td><input data-i="${i}" data-k="weekend" type="number" min="0" value="${s.weekend}"></td>
       <td><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(s.name)} sil">🗑</button></td></tr>`).join('') + '</table>';
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
-  $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
+  $('#maxExtra').value = data.rules.maxExtra; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
   const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').textContent = g.branch; $('#ghToken').value = g.token;
 }
 $('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
@@ -467,6 +472,7 @@ $('#shiftList').addEventListener('click', e => {
 $('#addShift').onclick = () => { data.shifts.push({ id: uid(), code: 'Y', name: 'Yeni vardiya', hours: 8, color: '#7c3aed', weekday: 0, weekend: 0 }); changed(); };
 $('#restAfter').onchange = e => { data.rules.restAfter = +e.target.value || 24; changed(); };
 $('#maxCons').onchange = e => { data.rules.maxConsecutive = +e.target.value || 5; changed(); };
+$('#maxExtra').onchange = e => { data.rules.maxExtra = Math.max(0, +e.target.value || 0); changed(); };
 $('#maxOff').onchange = e => { data.rules.maxOff = +e.target.value || 4; changed(); };
 $('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
 $('#ghSaveCfg').onclick = () => {
