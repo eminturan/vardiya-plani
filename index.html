@@ -163,12 +163,11 @@
     </div>
     <div class="card">
       <h2>GitHub kayıt ayarları</h2>
-      <p class="hint">Veri, deponun içindeki <code>data.json</code> dosyasına yazılır. Token yalnızca bu tarayıcıda saklanır, dosyaya yazılmaz.
+      <p class="hint">Veri, deponun <b id="ghBranch"></b> dalındaki <code>data.json</code> dosyasına yazılır. Token yalnızca bu tarayıcıda saklanır, dosyaya yazılmaz.
         Token: GitHub → Settings → Developer settings → Fine-grained tokens → yalnızca bu depo, <b>Contents: Read and write</b>.</p>
       <div class="row">
         <label>Kullanıcı / kurum<input id="ghOwner" placeholder="kullanici"></label>
         <label>Depo<input id="ghRepo" placeholder="vardiya"></label>
-        <label>Dal<input id="ghBranch" placeholder="main" style="width:100px"></label>
         <label>Token<input id="ghToken" type="password" placeholder="github_pat_…" style="width:260px"></label>
         <button class="btn pri" id="ghSaveCfg">Ayarları kaydet</button>
       </div>
@@ -186,6 +185,8 @@
 <div id="pop" role="menu"></div>
 <div id="toast"></div>
 
+<!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
+<script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
 <script src="scheduler.js?v=2"></script>
 <script>
@@ -220,7 +221,7 @@ function ghCfg() {
   const c = JSON.parse(localStorage.getItem(LS_GH) || '{}');
   // GitHub Pages adresinden (kullanici.github.io/depo) varsayılanları çıkar
   const host = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
-  return { owner: c.owner || host, repo: c.repo || location.pathname.split('/')[1] || '', branch: c.branch || 'main', token: c.token || '' };
+  return { owner: c.owner || host, repo: c.repo || location.pathname.split('/')[1] || '', branch: window.DAL || 'main', token: c.token || '' };
 }
 const ghUrl = g => `https://api.github.com/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}/contents/data.json`;
 const ghHeaders = (g, raw) => ({ Authorization: 'Bearer ' + g.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' });
@@ -444,7 +445,7 @@ function renderSettings() {
       <td><button class="icon" data-del="${i}" title="Sil" aria-label="${esc(s.name)} sil">🗑</button></td></tr>`).join('') + '</table>';
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
   $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
-  const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').value = g.branch; $('#ghToken').value = g.token;
+  const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').textContent = g.branch; $('#ghToken').value = g.token;
 }
 $('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
 $('#shiftList').addEventListener('click', e => {
@@ -461,7 +462,7 @@ $('#maxCons').onchange = e => { data.rules.maxConsecutive = +e.target.value || 5
 $('#maxOff').onchange = e => { data.rules.maxOff = +e.target.value || 4; changed(); };
 $('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
 $('#ghSaveCfg').onclick = () => {
-  localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), branch: $('#ghBranch').value.trim() || 'main', token: $('#ghToken').value.trim() }));
+  localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), token: $('#ghToken').value.trim() }));
   toast('GitHub ayarları bu tarayıcıya kaydedildi');
 };
 $('#exportJson').onclick = () => download('vardiya-yedek.json', JSON.stringify(data, null, 1), 'application/json');
