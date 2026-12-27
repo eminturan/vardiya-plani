@@ -357,30 +357,46 @@
    "night": true
   }
  ],
+ "need": {
+  "day": {
+   "weekday": 5,
+   "weekend": 5
+  },
+  "night": {
+   "weekday": 5,
+   "weekend": 5
+  }
+ },
  "rules": {
   "restAfter": 16,
   "maxConsecutive": 4,
   "maxOff": 4,
-  "maxTravel": 3
+  "maxTravel": 3,
+  "maxExtra": 8
  },
  "schedules": {
   "2026-12": {},
   "2027-01": {
    "7o37pvy": {
+    "23": "IZ",
     "25": "IZ",
     "26": "IZ",
     "27": "IZ",
     "28": "IZ",
-    "29": "IZ"
+    "29": "IZ",
+    "31": "IZ"
    },
    "uflxnsk": {
+    "23": "IZ",
     "25": "IZ",
     "26": "IZ",
     "27": "IZ",
     "28": "IZ",
-    "29": "IZ"
+    "29": "IZ",
+    "31": "IZ"
    },
    "pgid52p": {
+    "2": "IZ",
     "4": "IZ",
     "5": "IZ",
     "6": "IZ",
@@ -390,37 +406,33 @@
     "12": "IZ",
     "13": "IZ",
     "14": "IZ",
-    "15": "IZ"
+    "15": "IZ",
+    "17": "IZ"
    },
    "kgfkshp": {
+    "9": "IZ",
     "11": "IZ",
     "12": "IZ",
     "13": "IZ"
    },
    "c0p64pr": {
+    "16": "IZ",
     "18": "IZ",
     "19": "IZ",
     "20": "IZ",
     "21": "IZ",
-    "22": "IZ"
+    "22": "IZ",
+    "24": "IZ"
    },
    "upvyp5s": {
+    "23": "IZ",
     "25": "IZ",
     "26": "IZ",
     "27": "IZ",
     "28": "IZ",
-    "29": "IZ"
+    "29": "IZ",
+    "31": "IZ"
    }
-  }
- },
- "need": {
-  "day": {
-   "weekday": 5,
-   "weekend": 5
-  },
-  "night": {
-   "weekday": 5,
-   "weekend": 5
   }
  }
 }
