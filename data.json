@@ -1,23 +1,61 @@
 {
- "nurses": [],
+ "nurses": [
+  {
+   "id": "shtgtqi",
+   "name": "Muhammed Emin Turan",
+   "target": 160,
+   "offDays": {
+    "2026-12": [
+     5,
+     6,
+     12,
+     13,
+     19,
+     20,
+     26,
+     27
+    ]
+   }
+  }
+ ],
  "shifts": [
   {
    "id": "T",
-   "code": "8",
-   "name": "Gündüz",
+   "code": "T",
+   "name": "Tam gün",
    "hours": 8,
    "color": "#2563eb",
    "weekday": 2,
    "weekend": 1
   },
   {
-   "id": "S16",
-   "code": "16",
-   "name": "Gece",
-   "hours": 16,
-   "color": "#ea580c",
+   "id": "Y",
+   "code": "Y",
+   "name": "Yarım gün",
+   "hours": 4,
+   "color": "#16a34a",
+   "weekday": 0,
+   "weekend": 0,
+   "active": true
+  },
+  {
+   "id": "S12",
+   "code": "12",
+   "name": "12 saat",
+   "hours": 12,
+   "color": "#d97706",
    "weekday": 0,
    "weekend": 0
+  },
+  {
+   "id": "S16",
+   "code": "16",
+   "name": "16 saat",
+   "hours": 16,
+   "color": "#ea580c",
+   "weekday": 5,
+   "weekend": 0,
+   "active": true
   },
   {
    "id": "S24",
@@ -25,13 +63,17 @@
    "name": "24 saat nöbet",
    "hours": 24,
    "color": "#dc2626",
-   "weekday": 1,
+   "weekday": 5,
    "weekend": 1
   }
  ],
  "rules": {
-  "restAfter": 16,
-  "maxConsecutive": 5
+  "restAfter": 24,
+  "maxConsecutive": 4,
+  "maxOff": 4,
+  "maxTravel": 3
  },
- "schedules": {}
+ "schedules": {
+  "2026-12": {}
+ }
 }
