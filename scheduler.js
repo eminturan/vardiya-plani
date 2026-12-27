@@ -73,6 +73,14 @@
   // Kişinin bir vardiya türüyle ilişkisi: 'yes' çalışır, 'soft' yalnız gerekirse yazılır, 'no' yazılmaz
   function shiftPref(p, id) { return (p.noShifts || []).includes(id) ? 'no' : (p.softShifts || []).includes(id) ? 'soft' : 'yes'; }
 
+  // 24 çalışan (24'ü 'yes' olan) kişinin o ay tam tutması gereken 16 / 8 sayıları: { vardiya: sayı }. Sayı girilmeyen tür yer almaz
+  const full = s => s.day && s.night;
+  function quota(data, p, ym) {
+    const set = (data.rules.counts || {})[ym] || {}, on = data.shifts.filter(s => s.active !== false);
+    if (!on.some(s => full(s) && shiftPref(p, s.id) === 'yes')) return {};
+    return Object.fromEntries(on.filter(s => !full(s) && set[s.id] !== undefined && shiftPref(p, s.id) !== 'no').map(s => [s.id, set[s.id]]));
+  }
+
   // İzne nöbetle çıkış ve nöbetle dönüş (nöbet: geceyi de tutan 16/24). Bu ayın günleri:
   // must: nöbet yazılması gereken, blocked: izne çıkmadan önce boş kalması gereken (leaveExit gün)
   function leaveShifts(data, p, ym) {
@@ -125,9 +133,9 @@
   // İzin ve yol izinleri korunur, diğer tüm hücreler yeniden dağıtılır.
   // Rastgele değişiklikler dener, çizelgeyi iyileştirenleri tutar (benzetimli tavlama). Sıkı kurallar hiç bozulmaz:
   // izin, izne çıkış boşluğu, istenmeyen gün/vardiya, dinlenme, art arda sınırı, hedef + maxExtra saat tavanı ve günlük kişi sayısı (ihtiyaç aynı zamanda üst sınırdır).
-  // Kalanı puanlanır: önce boş vardiyalar ve izin çıkış/dönüş nöbetleri dolar, kimse maxGap günden uzun boş kalmaz; sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
+  // Kalanı puanlanır: önce boş vardiyalar ve izin çıkış/dönüş nöbetleri dolar, aylık 16 / 8 sayıları tutar, kimse maxGap günden uzun boş kalmaz; sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
   function generate(data, ym, rnd = Math.random) {
-    let best;                                                           // 3 bağımsız denemenin en iyisi; boş vardiya ya da uzun boşluk kaldıysa 8'e kadar dener
+    let best;                                                           // 3 bağımsız denemenin en iyisi; boş vardiya, uzun boşluk ya da tutmayan 16 / 8 sayısı kaldıysa 8'e kadar dener
     for (let k = 0; k < 3 || (k < 8 && best.gaps); k++) {
       const r = attempt(data, ym, rnd);
       if (!best || r.gaps < best.gaps || (r.gaps === best.gaps && r.score < best.score)) best = r;
@@ -144,7 +152,7 @@
       usable[d] = data.shifts.filter(s => s.active !== false && covers[s.id].some(k => need[d][k] > 0)).map(s => s.id);
     }
     const people = data.nurses.map(p => {
-      const cells = {}, target = +p.target || 0, { must, blocked } = leaveShifts(data, p, ym);
+      const cells = {}, target = +p.target || 0, { must, blocked } = leaveShifts(data, p, ym), left = quota(data, p, ym);
       for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) cells[d] = v;
       const days = [];
       for (let d = 1; d <= n; d++) if (!cells[d] && leaveBridge(data, p, ym, d)) cells[d] = LEAVE;
@@ -154,7 +162,7 @@
       }
       const busy = new Uint8Array(n + 1);                               // 1: vardiya ya da izin var, boşluk sayılmaz
       for (const d in cells) busy[d] = 1;
-      return { p, cells: withEdges(data, p, ym, cells), busy, lead: edgeGap(data, p, ym, -1), tail: edgeGap(data, p, ym, 1), must, days, soft: new Set(p.softShifts), softs: 0, hours: 0, target, max: target + rules.maxExtra };
+      return { p, cells: withEdges(data, p, ym, cells), busy, lead: edgeGap(data, p, ym, -1), tail: edgeGap(data, p, ym, 1), must, days, left, soft: new Set((p.softShifts || []).filter(id => !(id in left))), softs: 0, hours: 0, target, max: target + rules.maxExtra };
     }).filter(q => q.days.length);
     const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
     for (const p of data.nurses) for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) out[p.id][d] = v;
@@ -164,6 +172,7 @@
     const slot = (d, k) => { const m = need[d][k] - have[d][k]; return 160 * m * m; };
     // Hedefin altı en pahalı ve karesel (eksik saat tek kişide toplanmasın), sonra hedefi aşmak, sonra "gerekirse" vardiyası: 24'çü 9 nöbet (216) yerine 8 nöbet + 16 (208) alır
     const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) + 0.15 * (q.target - q.hours) ** 2 : 3 * (q.hours - q.target)) + 4 * q.softs * q.softs;
+    const off = q => { let c = 0; for (const id in q.left) c += Math.abs(q.left[id]); return c; };  // aylık 16 / 8 sayısından sapma
     const maxGap = rules.maxGap || Infinity;
     const idle = q => {                                                 // sınırı aşan boş gün + yazılmamış izin nöbeti sayısı
       let c = 0, run = q.lead;
@@ -174,13 +183,13 @@
     const pick = a => a[Math.floor(rnd() * a.length)];
     const put = (q, d, id) => {
       const cur = q.cells[d];
-      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; q.softs -= q.soft.has(cur); delete q.cells[d]; q.busy[d] = 0; }
-      if (id) { q.cells[d] = id; q.busy[d] = 1; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; q.softs += q.soft.has(id); }
+      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; q.softs -= q.soft.has(cur); if (cur in q.left) q.left[cur]++; delete q.cells[d]; q.busy[d] = 0; }
+      if (id) { q.cells[d] = id; q.busy[d] = 1; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; q.softs += q.soft.has(id); if (id in q.left) q.left[id]--; }
     };
     const cost = (touched, qs) => {
       let c = 0;
       for (const d of touched) for (const k of ks) c += slot(d, k);
-      for (const q of qs) c += person(q) + 160 * idle(q);
+      for (const q of qs) c += person(q) + 160 * idle(q) + 160 * off(q);
       return c;
     };
     const at = {};                                                      // gün → o gün çalışabilecekler
@@ -232,14 +241,14 @@
     }
     for (const q of people) for (let d = 1; d <= n; d++) if (sh[q.cells[d]]) out[q.p.id][d] = q.cells[d];
     let gaps = 0; for (let d = 1; d <= n; d++) for (const k of ks) gaps += need[d][k] - have[d][k];
-    for (const q of people) gaps += idle(q);
+    for (const q of people) gaps += idle(q) + off(q);
     return { out, gaps, score: cost(Object.keys(usable), people) };
   }
 
   // Mevcut çizelgeyi denetler (elle yapılan değişiklikler dahil).
   function check(data, ym) {
     const n = daysIn(ym), sh = shiftMap(data), s = data.schedules[ym] || {};
-    const missing = {}, excess = {}, issues = {}, hours = {};
+    const missing = {}, excess = {}, issues = {}, hours = {}, counts = {};
     for (let d = 1; d <= n; d++) {
       for (const k in PERIODS) {
         const m = needOf(data, ym, d, k) - haveOf(data, ym, d, k);
@@ -269,15 +278,19 @@
     for (const p of data.nurses) {
       const c = s[p.id] || {}; if (!Object.values(c).some(v => sh[v])) continue;
       const { must, blocked } = leaveShifts(data, p, ym);
+      for (const [id, want] of Object.entries(quota(data, p, ym))) {
+        const have = Object.values(c).filter(v => v === id).length;
+        if (have !== want) (counts[p.id] = counts[p.id] || []).push(`${sh[id].name}: ${have}/${want}`);
+      }
       for (let d = 1; d <= n; d++) {
         const k = p.id + '-' + d;
         if (must.includes(d) && !(sh[c[d]] || {}).night) issues[k] = issues[k] || 'İzne nöbetle çıkmalı, izinden nöbetle dönmeli: bu gün 16 ya da 24 olmalı';
         else if (blocked.includes(d) && sh[c[d]]) issues[k] = issues[k] || `İzinden önceki ${data.rules.leaveExit} gün boş olmalı`;
       }
     }
-    return { missing, excess, issues, hours };
+    return { missing, excess, issues, hours, counts };
   }
 
-  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, leaveShifts, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
+  const api = { LEAVE, TRAVEL, cell, leaveBridge, PERIODS, shiftPref, full, quota, leaveShifts, needOf, haveOf, daysIn, isWeekend, weekendDays, norm, dayOff, offRun, leaveAfter, migrate, generate, check };
   if (typeof module !== 'undefined') module.exports = api; else root.Scheduler = api;
 })(this);

@@ -31,6 +31,7 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 - İki vardiya arasında en fazla 4 gün boşluk kalır (ayarlanabilir); izin günleri boşluk sayılmaz.
 - Dinlenme, art arda çalışma ve boşluk kuralları ay geçişinde de işler; bunun için ayları sırayla dağıtın.
 - Ekip'te her vardiya türü kişiye göre ✓ (çalışır), gerekirse (yalnızca saatini tamamlamak ya da boşluk doldurmak için) veya ✕ (yazılmaz) seçilir.
+- Ayarlar'da her ay için 24 çalışanların (Ekip'te 24'ü ✓ olanlar) kaç kere 16, kaç kere 8 tutacağı girilebilir; boş bırakılan tür yalnızca gerektiği kadar yazılır. Tutmayan sayı uyarı verir.
 - Karşılanamayan günler ve kural ihlalleri kırmızıyla gösterilir.
 
 Not: Planı herkes linkten görebilir; değiştirip kaydetmek için token gerekir. Token yalnızca o tarayıcıda saklanır.

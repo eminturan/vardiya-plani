@@ -140,6 +140,23 @@ for (const ym of ['2027-01', '2027-02']) {
   assert.deepStrictEqual([r.missing, r.excess, r.issues], [{}, {}, {}], ym + ' izin kurallarıyla da eksiksiz olmalı');
 }
 
+// Aylık sayı: 24 çalışanlar o ay tam bu kadar kere 16 / 8 tutar; boş bırakılan tür otomatik kalır, 24 çalışmayana uygulanmaz
+const sayili = (c, ek = {}) => ({ ...esnek, rules: { ...esnek.rules, maxGap: 4, counts: { '2027-01': c } }, schedules: {}, ...ek });
+const kota = (c, kisi, ym = '2027-01') => S.quota(sayili(c), { id: 'x', ...kisi }, ym);
+assert.deepStrictEqual(kota({ G: 2, T: 0 }, { softShifts: ['T', 'G'] }), { G: 2, T: 0 });
+assert.deepStrictEqual(kota({ G: 2 }, { softShifts: ['T', 'G'] }), { G: 2 }, 'boş bırakılan tür sayılmaz');
+assert.deepStrictEqual(kota({ G: 2, T: 1 }, { noShifts: ['N'] }), {}, '24 çalışmayana uygulanmaz');
+assert.deepStrictEqual(kota({ G: 2, T: 1 }, { noShifts: ['T'] }), { G: 2 }, 'hiç yazılmaz denen tür zorlanmaz');
+assert.deepStrictEqual(kota({ G: 2, T: 1 }, { softShifts: ['T', 'G'] }, '2027-02'), {}, 'her ay ayrı girilir');
+for (const c of [{ G: 2, T: 1 }, { G: 0, T: 0 }, { G: 1 }]) {
+  const d = sayili(c); d.schedules['2027-01'] = S.generate(d, '2027-01');
+  const r = S.check(d, '2027-01'), ad = JSON.stringify(c);
+  assert.deepStrictEqual([r.missing, r.excess, r.issues, r.counts], [{}, {}, {}, {}], ad + ' sayılar tutmalı, eksik ya da ihlal olmamalı');
+  for (const p of d.nurses.slice(0, 13)) for (const id in c) assert.strictEqual(Object.values(d.schedules['2027-01'][p.id]).filter(v => v === id).length, c[id], `${ad} ${p.id} ${id} sayısı`);
+}
+const elle = sayili({ G: 2, T: 0 }, { schedules: { '2027-01': { k0: { 1: 'N', 5: 'G' }, k13: { 1: 'T' } } } });
+assert.deepStrictEqual(S.check(elle, '2027-01').counts, { k0: ['16: 1/2'] }, 'elle bozulan sayı uyarı vermeli; dağıtılmamış kişi vermez');
+
 // Ay geçişi: önceki ve sonraki ayın çizelgesi dinlenme ve art arda kuralına katılır
 for (const ym of ['2027-02', '2027-01', '2027-03', '2027-02']) ekip.schedules[ym] = S.generate(ekip, ym); // ortadaki ay yeniden dağıtılsa da
 for (const ym of ['2027-01', '2027-02', '2027-03']) {

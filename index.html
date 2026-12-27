@@ -44,7 +44,7 @@
   .row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
   #shiftList, #teamList { overflow-x: auto; }
   .rules { max-width: 640px; }
-  .rules label { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .rules label, .rules .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
   .rules label:first-child { border-top: 0; }
   .rules b, .rules small { display: block; }
   .rules b { font-weight: 600; }
@@ -185,6 +185,7 @@
         <label><span><b>İzinli haftanın hafta sonları</b><small>Pazartesi–cuma izinli kişinin iki yanındaki hafta sonları da otomatik izin olur. Kapalıysa elle girilir.</small></span><span class="val"><input type="checkbox" id="leaveWeekends"></span></label>
         <label><span><b>İzne nöbetle çıkış</b><small>İzinden önce bu kadar gün boş kalır, ondan önceki gün 16 ya da 24 yazılır (pazartesi izne çıkan perşembe nöbette). 0 yazılırsa uygulanmaz.</small></span><span class="val"><input type="number" min="0" id="leaveExit"> gün</span></label>
         <label><span><b>İzinden nöbetle dönüş</b><small>İzinden sonraki ilk gün 16 ya da 24 yazılır.</small></span><span class="val"><input type="checkbox" id="leaveReturn"></span></label>
+        <div id="counts"></div>
       </div>
     </div>
     <div class="card">
@@ -214,7 +215,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=11"></script>
+<script src="scheduler.js?v=12"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -343,11 +344,12 @@ function renderPlan() {
   $('#gridWrap').innerHTML = h;
   const planned = Object.values(chk.hours).some(Boolean);
   const low = data.nurses.filter(p => planned && chk.hours[p.id] < p.target), high = data.nurses.filter(p => +p.target && chk.hours[p.id] > p.target + data.rules.maxExtra);
-  const short = Object.keys(chk.missing), over = Object.keys(chk.excess), iss = Object.keys(chk.issues).length;
+  const off = data.nurses.filter(p => chk.counts[p.id]), short = Object.keys(chk.missing), over = Object.keys(chk.excess), iss = Object.keys(chk.issues).length;
   $('#warn').innerHTML = [
     short.length ? `⚠ <b>${short.length} günde personel eksik</b> (kırmızı sütunlar): ${short.slice(0, 8).join(', ')}${short.length > 8 ? '…' : ''}. Ekibe kişi ekleyin veya ihtiyacı azaltın.` : '',
     over.length ? `⚠ <b>${over.length} günde ihtiyaçtan fazla kişi var:</b> ${over.slice(0, 8).join(', ')}${over.length > 8 ? '…' : ''}` : '',
     iss ? `⚠ <b>${iss} hücrede kural ihlali</b> (kırmızı çerçeveli) — üzerine gelince nedeni görünür.` : '',
+    off.length ? `⚠ <b>${off.length} kişide aylık 16/8 sayısı tutmuyor:</b> ${off.slice(0, 5).map(p => `${esc(p.name)} (${esc(chk.counts[p.id].join(', '))})`).join(', ')}${off.length > 5 ? '…' : ''}. Yeniden dağıtın ya da Ayarlar'dan sayıyı değiştirin.` : '',
     low.length ? `⚠ <b>${low.length} kişi aylık hedefinin altında:</b> ${low.slice(0, 5).map(p => esc(p.name)).join(', ')}${low.length > 5 ? '…' : ''}${short.length ? '' : ' — günlük kişi sınırı dolu olduğu için daha fazla vardiya yazılamaz; eksik saat ekibe eşit dağıtılır.'}` : '',
     high.length ? `⚠ <b>${high.length} kişi izin verilen saatin üstünde:</b> ${high.slice(0, 5).map(p => esc(p.name)).join(', ')}${high.length > 5 ? '…' : ''}` : '',
   ].filter(Boolean).join('<br>');
@@ -485,6 +487,13 @@ function renderSettings() {
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
   $('#maxExtra').value = data.rules.maxExtra; $('#maxGap').value = data.rules.maxGap; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
   $('#leaveExit').value = data.rules.leaveExit; for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).checked = data.rules[k];
+  // Aylık 16 / 8 sayıları; yalnız değişince yeniden çizilir ki yazarken odak kaybolmasın
+  const c = (data.rules.counts || {})[ym] || {}, box = $('#counts'), kinds = activeShifts().filter(s => !Scheduler.full(s)).sort((a, b) => b.hours - a.hours);
+  const html = `<div class="head"><span><b>24 çalışanların aylık vardiya sayısı</b><small>Ekip'te 24'ü ✓ olan herkese o ay tam bu kadar kere yazılır, kalan vardiyaları 24 olur. Boş bırakılırsa yalnızca saatini tamamlamak için gerektiği kadar, 0 yazılırsa hiç yazılmaz.</small></span>
+    <span style="flex:none;white-space:nowrap"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><b style="display:inline;text-transform:capitalize">${esc(monthName())}</b><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></div>` +
+    kinds.map(s => `<label><span>${cellHtml(s.id)} ${esc(s.name)}</span><span class="val"><input type="number" min="0" placeholder="oto" data-count="${esc(s.id)}"> kere</span></label>`).join('');
+  if (box._html !== html) box.innerHTML = box._html = html;
+  box.querySelectorAll('[data-count]').forEach(e => e.value = c[e.dataset.count] ?? '');
   const g = ghCfg(); $('#ghOwner').value = g.owner; $('#ghRepo').value = g.repo; $('#ghBranch').textContent = g.branch; $('#ghToken').value = g.token;
 }
 $('#shiftList').addEventListener('change', e => { const t = e.target; if (t.dataset.k) { data.shifts[t.dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value.trim(); changed(); } });
@@ -506,6 +515,12 @@ $('#maxGap').onchange = e => { data.rules.maxGap = +e.target.value || 4; changed
 $('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
 $('#leaveExit').onchange = e => { data.rules.leaveExit = Math.max(0, +e.target.value || 0); changed(); };
 for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).onchange = e => { data.rules[k] = e.target.checked; changed(); };
+$('#counts').onchange = e => {
+  const all = data.rules.counts = data.rules.counts || {}, c = all[ym] = all[ym] || {}, id = e.target.dataset.count, v = e.target.value;
+  if (v === '') delete c[id]; else c[id] = Math.max(0, Math.round(+v));
+  changed();
+};
+$('#counts').onclick = e => { const k = e.target.dataset.mv; if (k) { moveMonth(+k); $(`#counts [data-mv="${k}"]`).focus(); } };
 $('#ghSaveCfg').onclick = () => {
   localStorage.setItem(LS_GH, JSON.stringify({ owner: $('#ghOwner').value.trim(), repo: $('#ghRepo').value.trim(), token: $('#ghToken').value.trim() }));
   toast('GitHub ayarları bu tarayıcıya kaydedildi');
