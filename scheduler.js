@@ -26,12 +26,20 @@
   function cell(data, p, ym, d) { return stored(data, p, ym, d) || (leaveBridge(data, p, ym, d) ? LEAVE : undefined); }
   // Kişi bu gün çalışmak istemiyor mu (hafta sonu seçimleri dahil)
   function dayOff(p, ym, d) { const t = norm(ym, d); return ((p.offDays || {})[t.ym] || []).includes(t.d); }
-  // d gününü içeren kesintisiz "çalışmak istemiyor" günlerinin sayısı; izinli günler sayılmaz
-  function offRun(data, p, ym, d) {
+  // d gününü içeren kesintisiz "çalışmak istemiyor" serisi: [ilk gün, son gün]; izinli günler sayılmaz
+  function offSpan(data, p, ym, d) {
     const is = x => dayOff(p, ym, x) && ![LEAVE, TRAVEL].includes(cell(data, p, ym, x));
-    if (!is(d)) return 0;
+    if (!is(d)) return null;
     let a = d, b = d; while (is(a - 1)) a--; while (is(b + 1)) b++;
-    return b - a + 1;
+    return [a, b];
+  }
+  function offRun(data, p, ym, d) { const s = offSpan(data, p, ym, d); return s ? s[1] - s[0] + 1 : 0; }
+  // İstenmeyen günlerde pay (offSlack): serinin yalnız başından ve sonundan, toplam slack kadar güne vardiya yazılabilir; en az bir gün boş kalır.
+  // on(d): o gün vardiya yazılı mı
+  function trimmed([a, b], on, slack) {
+    let lo = a, hi = b; while (lo <= b && on(lo)) lo++; while (hi > lo && on(hi)) hi--;
+    for (let d = lo; d <= hi; d++) if (on(d)) return false;
+    return lo <= hi && lo - a + b - hi <= slack;
   }
   // d gününden sonraki en fazla maxTravel gün içinde başlayan iznin ilk günü (yoksa 0)
   function leaveAfter(data, p, ym, d) {
@@ -140,17 +148,21 @@
   // İzin, yol izinleri ve elle yazılan vardiyalar korunur, diğer tüm hücreler yeniden dağıtılır.
   // Rastgele değişiklikler dener, çizelgeyi iyileştirenleri tutar (benzetimli tavlama). Sıkı kurallar hiç bozulmaz:
   // izin, izne çıkış boşluğu, istenmeyen gün/vardiya, dinlenme, art arda sınırı, hedef + maxExtra saat tavanı ve günlük kişi sayısı (ihtiyaç aynı zamanda üst sınırdır).
+  // İstenmeyen gün, serinin başında ya da sonundaysa offSlack kadar esneyebilir; ancak onsuz yapılan denemelerde boş yer kaldıysa ve pahalı puanlanarak.
   // Kalanı puanlanır: önce boş vardiyalar ve izin çıkış/dönüş nöbetleri dolar, aylık 16 / 8 sayıları (countSlack payıyla) tutar, kimse maxGap günden uzun boş kalmaz; sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
   function generate(data, ym, rnd = Math.random) {
     for (const p of data.nurses) if ((p.fixedDays || {})[ym]) p.fixedDays[ym] = fixedDays(data, p, ym);  // eski işaret kalırsa dağıtılan vardiya elle yazılmış sanılır
-    let best;                                                           // 5 bağımsız denemenin en iyisi (3 deneme her 4 dağıtımın birinde saatleri tam eşitleyemiyordu); boş vardiya, uzun boşluk ya da tutmayan 16 / 8 sayısı kaldıysa 8'e kadar dener
-    for (let k = 0; k < 5 || (k < 8 && best.gaps); k++) {
-      const r = attempt(data, ym, rnd);
-      if (!best || r.gaps < best.gaps || (r.gaps === best.gaps && r.score < best.score)) best = r;
-    }
+    let best;
+    const attemptBetter = (...a) => { const r = attempt(data, ym, rnd, ...a); if (!best || r.gaps < best.gaps || (r.gaps === best.gaps && r.score < best.score)) best = r; };
+    // En az 5 bağımsız denemenin en iyisi (3 deneme her 4 dağıtımın birinde saatleri tam eşitleyemiyordu). Boş vardiya, uzun boşluk ya da
+    // tutmayan 16 / 8 sayısı (gaps) kaldıysa 10'a kadar dener: tek denemenin yaklaşık dörtte üçü ufak bir boşlukla biter, çoğu yeni denemeyle kapanır
+    for (let k = 0; k < 5 || (k < 10 && best.gaps); k++) attemptBetter(0);
+    // Hâlâ boşluk varsa en iyi çizelge, istenmeyen günler esnetilerek onarılır
+    if (data.rules.offSlack > 0) for (let k = 0; k < 3 && best.gaps; k++) attemptBetter(data.rules.offSlack, best.out);
     return best.out;
   }
-  function attempt(data, ym, rnd) {
+  // start: verilirse sıfırdan değil bu çizelgeden başlar, düşük sıcaklıkla yalnız kalan boşlukları onarır
+  function attempt(data, ym, rnd, offSlack, start) {
     const n = daysIn(ym), sh = shiftMap(data), rules = data.rules, old = data.schedules[ym] || {};
     const ks = Object.keys(PERIODS), covers = Object.fromEntries(data.shifts.map(s => [s.id, ks.filter(k => s[k])]));
     const need = {}, have = {}, usable = {};                            // gün → dönem → kişi sayısı
@@ -162,20 +174,24 @@
     const all = data.nurses.map(p => {
       const cells = {}, fixed = fixedDays(data, p, ym), target = +p.target || 0, { must, blocked } = leaveShifts(data, p, ym), left = quota(data, p, ym);
       for (const [d, v] of Object.entries(old[p.id] || {})) if (v === LEAVE || v === TRAVEL) cells[d] = v;
-      const days = [];
+      const days = [], flex = {};                                       // flex: payla yazılabilecek istenmeyen gün → serisi
       for (let d = 1; d <= n; d++) if (!cells[d] && !fixed.includes(d) && leaveBridge(data, p, ym, d)) cells[d] = LEAVE;
       for (let d = 1; d <= n; d++) {
+        const s = offSpan(data, p, ym, d);
+        if (s && s[0] < s[1] && Math.min(d - s[0], s[1] - d) < offSlack) flex[d] = s;
         const ids = usable[d].filter(id => shiftPref(p, id) !== 'no' && (sh[id].night || !must.includes(d)));
-        if (!cells[d] && !fixed.includes(d) && !dayOff(p, ym, d) && !blocked.includes(d) && ids.length) days.push({ d, ids });
+        if (!cells[d] && !fixed.includes(d) && (!dayOff(p, ym, d) || flex[d]) && !blocked.includes(d) && ids.length) days.push({ d, ids });
       }
       const busy = new Uint8Array(n + 1);                               // 1: vardiya ya da izin var, boşluk sayılmaz
       for (const d in cells) busy[d] = 1;
-      return { p, cells: withEdges(data, p, ym, cells), busy, lead: edgeGap(data, p, ym, -1), tail: edgeGap(data, p, ym, 1), must, fixed, days, left, soft: new Set((p.softShifts || []).filter(id => !(id in left))), softs: 0, hours: 0, target, max: target + rules.maxExtra };
+      const edged = withEdges(data, p, ym, cells);
+      for (const s of Object.values(flex)) for (let d = s[0]; d <= s[1]; d++) if (d < 1 || d > n) edged[d] = cell(data, p, ym, d);  // serinin komşu aydaki günleri
+      return { p, cells: edged, flex, bent: 0, busy, lead: edgeGap(data, p, ym, -1), tail: edgeGap(data, p, ym, 1), must, fixed, days, left, soft: new Set((p.softShifts || []).filter(id => !(id in left))), softs: 0, hours: 0, target, max: target + rules.maxExtra };
     });
     const put = (q, d, id) => {
       const cur = q.cells[d];
-      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; q.softs -= q.soft.has(cur); if (cur in q.left) q.left[cur]++; delete q.cells[d]; q.busy[d] = 0; }
-      if (id) { q.cells[d] = id; q.busy[d] = 1; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; q.softs += q.soft.has(id); if (id in q.left) q.left[id]--; }
+      if (cur) { for (const k of covers[cur]) have[d][k]--; q.hours -= sh[cur].hours; q.softs -= q.soft.has(cur); if (q.flex[d]) q.bent--; if (cur in q.left) q.left[cur]++; delete q.cells[d]; q.busy[d] = 0; }
+      if (id) { q.cells[d] = id; q.busy[d] = 1; for (const k of covers[id]) have[d][k]++; q.hours += sh[id].hours; q.softs += q.soft.has(id); if (q.flex[d]) q.bent++; if (id in q.left) q.left[id]--; }
     };
     const out = Object.fromEntries(data.nurses.map(p => [p.id, {}]));
     for (const q of all) {
@@ -186,6 +202,7 @@
     if (!people.length) return { out, gaps: 0, score: 0 };
     const cap = {};                                                     // günlük üst sınır: ihtiyaç; elle daha fazlası yazıldıysa o kadar
     for (const d in need) { cap[d] = {}; for (const k of ks) cap[d][k] = Math.max(need[d][k], have[d][k]); }
+    if (start) for (const q of people) for (const { d } of q.days) if (sh[start[q.p.id][d]]) put(q, d, start[q.p.id][d]);
 
     // Eksik karesel: eksikler tek güne yığılmaz, aya yayılır
     const slot = (d, k) => { const m = need[d][k] - have[d][k]; return 160 * m * m; };
@@ -205,15 +222,15 @@
     const cost = (touched, qs) => {
       let c = 0;
       for (const d of touched) for (const k of ks) c += slot(d, k);
-      for (const q of qs) c += person(q) + 160 * idle(q) + 160 * off(q) + 4 * drift(q);
+      for (const q of qs) c += person(q) + 160 * idle(q) + 160 * off(q) + 4 * drift(q) + 120 * q.bent + 4 * q.bent * q.bent;
       return c;
     };
     const at = {};                                                      // gün → o gün çalışabilecekler
     for (const q of people) for (const a of q.days) (at[a.d] = at[a.d] || []).push([q, a]);
     const same = (ch, d) => ks.every(k => ch.reduce((t, [x, , id]) => t + !!(sh[id] || {})[k] - !!(sh[x.cells[d]] || {})[k], 0) === 0);
-    const STEPS = 800000;
+    const STEPS = 800000, hot = start ? 80 : 160;
     for (let i = 0; i < STEPS; i++) {
-      const T = 160 * Math.pow(0.005, i / STEPS);
+      const T = hot * Math.pow(0.8 / hot, i / STEPS);
       const q = pick(people), kind = rnd();
       let a = pick(q.days);
       if (kind > 0.55) for (let t = 0; t < 4 && !q.cells[a.d]; t++) a = pick(q.days);  // taşıma ve takas için dolu bir gün ara
@@ -250,7 +267,7 @@
       }
       const undo = ch.map(([x, d]) => [x, d, x.cells[d]]), before = cost(ds, qs);
       ch.forEach(c => put(...c));
-      const ok = ch.every(([x, d, id]) => !id || (x.hours <= x.max && fits(x.cells, d, sh, rules)))
+      const ok = ch.every(([x, d, id]) => (!x.flex[d] || trimmed(x.flex[d], k => sh[x.cells[k]], offSlack)) && (!id || (x.hours <= x.max && fits(x.cells, d, sh, rules))))
         && ds.every(d => ks.every(k => have[d][k] <= cap[d][k]));
       const delta = ok ? cost(ds, qs) - before : Infinity;
       if (delta > 0 && rnd() >= Math.exp(-delta / T)) undo.reverse().forEach(c => put(...c));
@@ -270,7 +287,7 @@
   // Mevcut çizelgeyi denetler (elle yapılan değişiklikler dahil).
   function check(data, ym) {
     const n = daysIn(ym), sh = shiftMap(data), s = data.schedules[ym] || {};
-    const missing = {}, excess = {}, issues = {}, hours = {}, counts = {};
+    const missing = {}, excess = {}, issues = {}, hours = {}, counts = {}, bent = {};  // bent: payla yazılan istenmeyen günler
     for (let d = 1; d <= n; d++) {
       for (const k in PERIODS) {
         const m = needOf(data, ym, d, k) - haveOf(data, ym, d, k);
@@ -291,10 +308,11 @@
         hours[p.id] += sh[c[d]].hours;
         const prev = sh[c[d - 1]];
         if (leaveBridge(data, p, ym, d)) issues[p.id + '-' + d] = 'İzne bağlı hafta sonu: bu gün izinli sayılıyor';
-        else if (dayOff(p, ym, d)) issues[p.id + '-' + d] = 'Bu gün çalışmak istemiyor';
+        else if (dayOff(p, ym, d) && !trimmed(offSpan(data, p, ym, d), k => sh[cell(data, p, ym, k)], data.rules.offSlack || 0)) issues[p.id + '-' + d] = 'Bu gün çalışmak istemiyor';
         else if (shiftPref(p, c[d]) === 'no') issues[p.id + '-' + d] = `Ekip'te bu kişi için “${sh[c[d]].name}” kapalı (✕)`;
         else if (prev && prev.hours >= data.rules.restAfter) issues[p.id + '-' + d] = `Önceki gün ${prev.hours} saat çalıştı, bu gün dinlenmeli`;
         else if (streak(c, d, sh) >= data.rules.maxConsecutive) issues[p.id + '-' + d] = `Art arda ${data.rules.maxConsecutive} günden fazla çalışıyor`;
+        if (dayOff(p, ym, d) && !issues[p.id + '-' + d]) bent[p.id + '-' + d] = true;
       }
     }
     for (const p of data.nurses) {
@@ -310,7 +328,7 @@
         else if (blocked.includes(d) && sh[c[d]]) issues[k] = issues[k] || `İzne çıkmadan önceki ${data.rules.leaveExit} gün boş olmalı`;
       }
     }
-    return { missing, excess, issues, hours, counts };
+    return { missing, excess, issues, hours, counts, bent };
   }
 
   // Geri al: her değişiklikten önceki hali metin olarak saklar; info: ne değişti, hangi ekranda

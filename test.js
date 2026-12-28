@@ -248,6 +248,28 @@ assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 7: 'YOL', 8: 'YOL', 9: 'YOL
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 6: 'YOL', 7: 'YOL', 8: 'YOL', 9: 'YOL', 10: 'IZ' } } })), ['x-6']);
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 7: 'YOL', 10: 'IZ' } } })), ['x-7']);
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 30: 'YOL', 31: 'YOL' } }, '2027-01': { x: { 1: 'IZ' } } })), []);
+// İstenmeyen günlerde pay (offSlack): serinin yalnız başından/sonundan, en fazla pay kadar güne yazılır; en az bir günü ve tek günler boş kalır
+const tekKisi = (offSlack, offDays = { '2027-01': [5, 6, 7, 8, 15] }, schedules = {}) => ({
+  nurses: [{ id: 'x', name: 'X', target: 400, offDays }], shifts: [{ id: 'T', name: '8', code: '8', hours: 8, day: true, night: false }],
+  need: { day: { weekday: 1, weekend: 1 }, night: { weekday: 0, weekend: 0 } }, schedules,
+  rules: { restAfter: 16, maxConsecutive: 40, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 9, offSlack },
+});
+const bosGun = (d, ym = '2027-01') => { d.schedules[ym] = S.generate(d, ym); return Object.keys(S.check(d, ym).missing).map(Number); };
+assert.deepStrictEqual(bosGun(tekKisi(0)), [5, 6, 7, 8, 15]);
+assert.deepStrictEqual(bosGun(tekKisi(undefined)), [5, 6, 7, 8, 15], 'ayar yoksa istenmeyen gün korunur');
+const bir = tekKisi(1), b1 = bosGun(bir), rBir = S.check(bir, '2027-01');
+assert([[6, 7, 8, 15], [5, 6, 7, 15]].some(x => x.join() === b1.join()), 'pay 1: yalnız ilk ya da son gün yazılmalı: ' + b1);
+assert.deepStrictEqual([rBir.issues, Object.keys(rBir.bent)], [{}, [b1[0] === 6 ? 'x-5' : 'x-8']], 'pay içindeki gün ihlal değil, ayrıca bildirilir');
+const b2 = bosGun(tekKisi(2)); assert(['5,6,15', '6,7,15', '7,8,15'].includes(b2.join()), 'pay 2: kalan günler bitişik olmalı: ' + b2);
+assert.strictEqual(bosGun(tekKisi(9)).length, 2, 'pay ne olursa olsun serinin bir günü ve tek gün boş kalmalı');
+// Ay geçişindeki seri tek seridir: ocakta kullanılan pay şubatta yeniden kullanılmaz
+const gecisAy = tekKisi(1, { '2027-01': [30, 31], '2027-02': [1, 2] });
+assert.deepStrictEqual(bosGun(gecisAy), [31]); assert.deepStrictEqual(bosGun(gecisAy, '2027-02'), [1, 2]);
+// Elle yazılanlar: ortadaki gün, tek gün ve payı aşan uyarı verir
+const istek = (c, pay = 1) => { const r = S.check(tekKisi(pay, undefined, { '2027-01': { x: c } }), '2027-01'); return [Object.keys(r.issues).filter(k => c[k.slice(2)]), Object.keys(r.bent)]; };
+assert.deepStrictEqual([istek({ 5: 'T' }), istek({ 6: 'T' }), istek({ 15: 'T' }), istek({ 5: 'T', 8: 'T' }), istek({ 5: 'T' }, 0)],
+  [[[], ['x-5']], [['x-6'], []], [['x-15'], []], [['x-5', 'x-8'], []], [['x-5'], []]]);
+
 // Excel dosyası: geçerli zip (adlar, boyutlar, CRC), hücre adresleri, sayı / yazı ayrımı, renk ve özel karakterler
 const { xlsx } = require('./excel.js'), zlib = require('zlib');
 const kitap = Buffer.from(xlsx('Ocak 2027', [['Ad', ...Array.from({ length: 27 }, (_, i) => i + 1)], ['A & <B>', { v: 24, bg: '#dc2626', fg: '#ffffff' }, 'İZİN', '']], [20]));

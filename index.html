@@ -97,6 +97,8 @@
   .wk[aria-pressed=false] { background: #fff; border-color: var(--line); color: #94a3b8; text-decoration: line-through; }
   @media screen { .fix .chip { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--ink); } }  /* elle yazılan */
   td.cell.issue { box-shadow: inset 0 0 0 2px var(--bad); }
+  td.cell.bent, .legend .bent { box-shadow: inset 0 0 0 2px #f59e0b; }  /* payla yazılan istenmeyen gün */
+  .legend .bent { width: 26px; height: 18px; border-radius: 5px; }
   .leave, table.grid td.leave, table.cal td.leave { background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f8fafc 4px, #f8fafc 8px); color: var(--mute); font-weight: 700; }
   td.tot { position: sticky; right: 0; background: var(--card); min-width: 90px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
   td.tot.over { color: var(--bad); } td.tot.under { color: #b45309; }
@@ -268,6 +270,7 @@
           <li>İsme dokununca o kişinin aylık takvimi açılır.</li>
           <li>Ayları sırayla dağıtın: ay başındaki dinlenme, önceki ayın son günlerine göre hesaplanır.</li>
           <li><b>Kırmızı çerçeveli hücre</b> kurala uymuyor, dokununca nedeni yazar. <b>Kırmızı günde</b> kişi sayısı eksik ya da fazla.</li>
+          <li><b>Sarı çerçeveli hücre:</b> kişi o gün çalışmak istemiyordu ama yer boş kalmasın diye yazıldı. Ne kadar esneyeceğini Ayarlar → Kurallar'dan seçersiniz.</li>
           <li><b>Saat</b> turuncuysa kişi hedefinin altında, kırmızıysa izin verilen saatin üstündedir.</li>
         </ul>
       </details>
@@ -328,6 +331,7 @@
         <label><span><b>Art arda çalışma</b><small>Bir kişi üst üste en fazla bu kadar gün çalışır.</small></span><span class="val"><input type="number" min="1" id="maxCons"> gün</span></label>
         <label><span><b>Vardiyalar arası boşluk</b><small>Bir kişi iki vardiya arasında en fazla bu kadar gün boş kalır. İzin günleri boşluk sayılmaz.</small></span><span class="val"><input type="number" min="1" id="maxGap"> gün</span></label>
         <label><span><b>Art arda istenmeyen gün</b><small>Üst üste en fazla bu kadar gün “çalışmak istemiyor” girilebilir, hafta sonu dahil.</small></span><span class="val"><input type="number" min="1" id="maxOff"> gün</span></label>
+        <label><span><b>İstenmeyen günlerde pay</b><small>Boş yer kalacaksa, üst üste istenmeyen günlerin başından ya da sonundan en fazla bu kadarına vardiya yazılabilir. Örnek: 5–8 istenmiyorsa ve pay 1 ise yalnızca 5'ine ya da 8'ine yazılabilir. Serinin en az bir günü ve tek başına duran istenmeyen gün hep boş kalır. 0 yazılırsa hiçbirine yazılmaz.</small></span><span class="val"><input type="number" min="0" id="offSlack"> gün</span></label>
         <label><span><b>Yol izni</b><small>İznin hemen öncesine en fazla bu kadar gün yol izni girilebilir.</small></span><span class="val"><input type="number" min="1" id="maxTravel"> gün</span></label>
         <label><span><b>İzinli haftanın hafta sonları</b><small>Pazartesi–cuma izinli kişinin iki yanındaki hafta sonları da otomatik izin olur. Kapalıysa elle girilir.</small></span><span class="val"><input type="checkbox" id="leaveWeekends"></span></label>
         <label><span><b>İzne nöbetle çıkış</b><small>İzinden önce bu kadar gün boş kalır, ondan önceki gün 16 ya da 24 yazılır. Örnek: 3 yazılırsa pazartesi izne çıkan kişi perşembe nöbettedir. 0 yazılırsa uygulanmaz.</small></span><span class="val"><input type="number" min="0" id="leaveExit"> gün</span></label>
@@ -368,7 +372,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=17"></script>
+<script src="scheduler.js?v=18"></script>
 <script src="excel.js?v=1"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
@@ -380,7 +384,7 @@ const DEFAULT = {
     { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', day: true,  night: true },
   ],
   need: { day: { weekday: 5, weekend: 5 }, night: { weekday: 5, weekend: 5 } },
-  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 4, leaveWeekends: true, leaveExit: 3, leaveReturn: true, countSlack: 1 },
+  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 4, leaveWeekends: true, leaveExit: 3, leaveReturn: true, countSlack: 1, offSlack: 1 },
   schedules: {},
 };
 // Eski kayıtlarda bulunmayan ayarları tamamlar
@@ -489,6 +493,7 @@ function renderPlan() {
     $('#warn').textContent = $('#info').textContent = ''; return;
   }
   const n = Scheduler.daysIn(ym), s = data.schedules[ym] || {}, chk = Scheduler.check(data, ym);
+  if (Object.keys(chk.bent).length) $('#legend').innerHTML += '<span><span class="bent"></span> İstemediği gün, payla yazıldı</span>';
   const [y, m] = ym.split('-').map(Number);
   const days = Array.from({ length: n }, (_, i) => i + 1);
   const wd = d => new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' });
@@ -499,8 +504,8 @@ function renderPlan() {
   const hrCls = p => { const hr = chk.hours[p.id], t = +p.target || 0; return !planned ? '' : t && hr > t + data.rules.maxExtra ? 'over' : hr < t ? 'under' : ''; };
   const cellTd = (p, d, label = '') => {
     const v = Scheduler.cell(data, p, ym, d), auto = !(s[p.id] || {})[d] && v === LEAVE;
-    const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d), fix = fixed[p.id].includes(d);
-    return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${fix ? 'fix' : ''} ${iss ? 'issue' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İzne bağlı hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : fix ? 'Elle yazıldı, Otomatik Dağıt değiştirmez' : ''))}">${label}${off ? '–' : cellHtml(v)}</td>`;
+    const iss = chk.issues[p.id + '-' + d], off = !v && Scheduler.dayOff(p, ym, d), bent = !iss && chk.bent[p.id + '-' + d], fix = fixed[p.id].includes(d);
+    return `<td class="cell ${we(d)} ${v === LEAVE || v === TRAVEL ? 'leave' : ''} ${off ? 'off' : ''} ${fix ? 'fix' : ''} ${iss ? 'issue' : bent ? 'bent' : ''}" data-n="${p.id}" data-d="${d}" tabindex="0" title="${esc(iss || (auto ? 'İzne bağlı hafta sonu: kendiliğinden izin' : off ? 'Çalışmak istemiyor' : bent ? 'Çalışmak istemediği gün, payla yazıldı' : fix ? 'Elle yazıldı, Otomatik Dağıt değiştirmez' : ''))}">${label}${off ? '–' : cellHtml(v)}</td>`;
   };
   const old = $('#gridWrap .scroll'), who = data.nurses.find(p => p.id === solo);
   if (old?.clientWidth) gridPos = [old.scrollLeft, old.scrollTop];
@@ -548,7 +553,7 @@ function renderNotes(chk, days, planned) {
   const low = P.filter(p => chk.hours[p.id] < p.target), high = P.filter(p => +p.target && chk.hours[p.id] > +p.target + extra);
 
   if (planned && short.length) add(1, `${short.length} günde kişi eksik:`, list(short.map(d => `${d} ${ay} (${chk.missing[d].join(', ')})`), 'gün') + '.',
-    `Boş bir hücreye elle vardiya yazın ya da Otomatik Dağıt'a yeniden basın. Yine eksik kalırsa o günlerdeki istenmeyen günleri azaltın ya da Ayarlar'da “Hedefin üstüne çıkma” saatini artırın.`);
+    `Boş bir hücreye elle vardiya yazın ya da Otomatik Dağıt'a yeniden basın. Yine eksik kalırsa o günlerdeki istenmeyen günleri azaltın ya da Ayarlar'da “İstenmeyen günlerde pay”ı veya “Hedefin üstüne çıkma” saatini artırın.`);
   if (over.length) add(1, `${over.length} günde ihtiyaçtan fazla kişi var:`, list(over.map(d => `${d} ${ay} (${chk.excess[d].join(', ')})`), 'gün') + '.', 'O gün çalışan birinin hücresini açıp “Boş bırak”ı seçin.');
   const reasons = {};                                                   // neden → kişi → günler
   for (const p of P) for (const d of days) { const t = chk.issues[p.id + '-' + d]; if (t) ((reasons[t] = reasons[t] || {})[p.name] = reasons[t][p.name] || []).push(d); }
@@ -557,6 +562,8 @@ function renderNotes(chk, days, planned) {
     'Hücreyi açıp değiştirin ya da yeniden dağıtın (elle yazılanlar dağıtımda değişmez). Bilerek yaptıysanız böyle bırakabilirsiniz, kaydetmeye engel değildir.');
   if (off.length) add(1, `${off.length} kişide aylık 16 / 8 sayısı tutmuyor (yazılan/istenen):`, list(off.map(p => `${esc(p.name)} (${esc(chk.counts[p.id].join(', '))})`), 'kişi') + '.', `Yeniden dağıtın ya da sayıyı Ayarlar → Kurallar'dan değiştirin.`);
   if (high.length) add(1, `${high.length} kişi izin verilen saatin üstünde:`, list(high.map(p => hrs(p, +p.target + extra)), 'kişi') + '.', 'Bir vardiyasını boşaltın ya da başka birine verin.');
+  const bent = P.map(p => [p, days.filter(d => chk.bent[p.id + '-' + d])]).filter(([, ds]) => ds.length);
+  if (bent.length) add(0, `${bent.length} kişiye istemediği günde vardiya yazıldı (sarı çerçeveli):`, list(bent.map(([p, ds]) => `${esc(p.name)} (${ds.join(', ')})`), 'kişi') + '.', `Kişilere haber verin. Bunu istemiyorsanız Ayarlar → Kurallar'da “İstenmeyen günlerde pay”ı 0 yapıp yeniden dağıtın; o zaman bazı yerler boş kalabilir.`);
   if (planned && low.length) {
     const total = sum(p => chk.hours[p.id]), goal = sum(p => +p.target || 0), full = !short.length && !over.length && total < goal;
     add(0, `${low.length} kişi aylık hedefinin altında:`, list(low.map(p => hrs(p, +p.target)), 'kişi') + '. ' +
@@ -581,6 +588,7 @@ function openPop(td) {
   const p = data.nurses.find(x => x.id === td.dataset.n);
   pop.innerHTML = `<div class="ttl">${esc(p.name)} · ${td.dataset.d} ${esc(monthName())}</div>` +
     (td.classList.contains('issue') ? `<div class="why">⚠ ${esc(td.title)}</div>` : '') +
+    (td.classList.contains('bent') ? '<div class="why info">Bu gün çalışmak istemiyordu; istenmeyen günlerdeki payla yazıldı.</div>' : '') +
     (td.classList.contains('fix') ? '<div class="why info">Elle yazıldı, Otomatik Dağıt değiştirmez. Serbest bırakmak için “Boş bırak”ı seçin.</div>' : '') +
     activeShifts().map(s => `<button data-v="${s.id}">${cellHtml(s.id)} ${esc(s.name)} <span class="sa">${s.hours} sa</span></button>`).join('') +
     `<button data-v="${LEAVE}"><span class="chip leave">İZ</span> İzin</button>
@@ -755,7 +763,7 @@ function renderSettings() {
   document.querySelectorAll('[data-need]').forEach(e => { const [k, w] = e.dataset.need.split('.'); e.value = data.need[k][w]; });
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
   $('#maxExtra').value = data.rules.maxExtra; $('#maxGap').value = data.rules.maxGap; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
-  $('#leaveExit').value = data.rules.leaveExit; $('#countSlack').value = data.rules.countSlack; for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).checked = data.rules[k];
+  $('#leaveExit').value = data.rules.leaveExit; $('#countSlack').value = data.rules.countSlack; $('#offSlack').value = data.rules.offSlack; for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).checked = data.rules[k];
   // Aylık 16 / 8 sayıları; yalnız değişince yeniden çizilir ki yazarken odak kaybolmasın
   const c = (data.rules.counts || {})[ym] || {}, box = $('#counts'), kinds = activeShifts().filter(s => !Scheduler.full(s)).sort((a, b) => b.hours - a.hours);
   const html = `<div class="head"><span><b>24 çalışanların aylık vardiya sayısı</b><small>Ekip'te 24'ü ✓ olan herkese o ay bu kadar kere yazılır (alttaki pay kadar oynayabilir), kalan vardiyaları 24 olur. Boş bırakılırsa yalnızca saatini tamamlamak için gerektiği kadar, 0 yazılırsa hiç yazılmaz.</small></span>
@@ -783,7 +791,7 @@ $('#maxOff').onchange = e => { data.rules.maxOff = +e.target.value || 4; changed
 $('#maxGap').onchange = e => { data.rules.maxGap = +e.target.value || 4; changed(); };
 $('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
 $('#leaveExit').onchange = e => { data.rules.leaveExit = Math.max(0, +e.target.value || 0); changed(); };
-$('#countSlack').onchange = e => { data.rules.countSlack = Math.max(0, Math.round(+e.target.value || 0)); changed(); };
+for (const k of ['countSlack', 'offSlack']) $('#' + k).onchange = e => { data.rules[k] = Math.max(0, Math.round(+e.target.value || 0)); changed(); };
 for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).onchange = e => { data.rules[k] = e.target.checked; changed(); };
 $('#counts').onchange = e => {
   const all = data.rules.counts = data.rules.counts || {}, c = all[ym] = all[ym] || {}, id = e.target.dataset.count, v = e.target.value;

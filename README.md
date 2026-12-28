@@ -28,7 +28,8 @@ Telefonda sekmeler ekranın altındadır; temizleme, Excel ve yazdırma **⋯** 
 - Pazartesi–cuma izinli kişinin iki yanındaki hafta sonları da otomatik izin olur (ayardan kapatılabilir).
 - İzne nöbetle çıkılır: izinden önce 3 gün boş kalır, ondan önceki gün 16 ya da 24 yazılır (gün sayısı ayarlanabilir, 0 kapatır).
 - İzinden sonraki ilk gün 16 ya da 24 yazılır (ayardan kapatılabilir). O gün istenmeyen günse en yakın uygun gün alınır.
-- Çalışılmak istenmeyen günlere vardiya yazılmaz; hafta sonu dahil art arda en fazla 4 gün girilebilir (ayarlanabilir).
+- Çalışılmak istenmeyen günlere vardiya yazılmaz (aşağıdaki pay dışında); hafta sonu dahil art arda en fazla 4 gün girilebilir (ayarlanabilir).
+- İstenmeyen günlerde pay (varsayılan 1, 0 kapatır): önce hiç esnetmeden dağıtılır; boş yer kalıyorsa üst üste istenmeyen günlerin yalnız başından ya da sonundan en fazla bu kadarına vardiya yazılır. Serinin en az bir günü ve tek başına duran istenmeyen gün boş kalır. Yazılan günler sarı çerçeveyle gösterilir.
 - Yol izni, iznin hemen öncesindeki en fazla 3 gün olabilir (ayarlanabilir).
 - Ayarlardaki saat ve üzeri vardiyadan (varsayılan 16) sonraki gün dinlenme.
 - Art arda en fazla N gün çalışma (varsayılan 5).
