@@ -157,6 +157,21 @@ for (const c of [{ G: 2, T: 1 }, { G: 0, T: 0 }, { G: 1 }]) {
 const elle = sayili({ G: 2, T: 0 }, { schedules: { '2027-01': { k0: { 1: 'N', 5: 'G' }, k13: { 1: 'T' } } } });
 assert.deepStrictEqual(S.check(elle, '2027-01').counts, { k0: ['16: 1/2'] }, 'elle bozulan sayı uyarı vermeli; dağıtılmamış kişi vermez');
 
+// Sayı payı (countSlack): sayı tam tutulunca 24 çalışan yalnız 184 ya da 208 alabilir; 1 pay ile herkesin saati eşitlenir
+const payli = (c, ek) => { const d = sayili(c, ek); d.rules.countSlack = 1; return d; };
+for (let i = 0; i < 2; i++) {
+  const d = payli({ G: 2, T: 1 }); d.schedules['2027-01'] = S.generate(d, '2027-01');
+  const r = S.check(d, '2027-01'), h = Object.values(r.hours);
+  assert(Math.max(...h) - Math.min(...h) <= 16, 'pay ile saatler eşitlenmeli: ' + h);
+  assert.deepStrictEqual([r.missing, r.excess, r.issues, r.counts], [{}, {}, {}, {}], 'pay ile de eksiksiz olmalı');
+  for (const p of d.nurses.slice(0, 13)) for (const [id, want] of [['G', 2], ['T', 1]]) {
+    const have = Object.values(d.schedules['2027-01'][p.id]).filter(v => v === id).length;
+    assert(Math.abs(have - want) <= 1, `${p.id} ${id}: ${have}, istenen ${want} ± 1`);
+  }
+}
+const payElle = g => S.check(payli({ G: 2 }, { schedules: { '2027-01': { k0: { 1: 'N', ...g } } } }), '2027-01').counts;
+assert.deepStrictEqual([payElle({ 5: 'G' }), payElle({})], [{}, { k0: ['16: 0/2'] }], 'pay içindeki sapma uyarı vermez, dışındaki verir');
+
 // Elle yazılan vardiya (fixedDays) yeniden dağıtımda yerinde kalır, kalan günler ona göre dolar
 const sabitle = (yaz, c = { G: 2, T: 1 }) => {
   const d = sayili(c, { schedules: { '2027-01': structuredClone(yaz) } });

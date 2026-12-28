@@ -73,7 +73,8 @@
   // Kişinin bir vardiya türüyle ilişkisi: 'yes' çalışır, 'soft' yalnız gerekirse yazılır, 'no' yazılmaz
   function shiftPref(p, id) { return (p.noShifts || []).includes(id) ? 'no' : (p.softShifts || []).includes(id) ? 'soft' : 'yes'; }
 
-  // 24 çalışan (24'ü 'yes' olan) kişinin o ay tam tutması gereken 16 / 8 sayıları: { vardiya: sayı }. Sayı girilmeyen tür yer almaz
+  // 24 çalışan (24'ü 'yes' olan) kişinin o ay tutması gereken 16 / 8 sayıları: { vardiya: sayı }. Sayı girilmeyen tür yer almaz.
+  // Saatleri eşitlemek için sayı en fazla rules.countSlack kadar oynayabilir
   const full = s => s.day && s.night;
   function quota(data, p, ym) {
     const set = (data.rules.counts || {})[ym] || {}, on = data.shifts.filter(s => s.active !== false);
@@ -139,11 +140,11 @@
   // İzin, yol izinleri ve elle yazılan vardiyalar korunur, diğer tüm hücreler yeniden dağıtılır.
   // Rastgele değişiklikler dener, çizelgeyi iyileştirenleri tutar (benzetimli tavlama). Sıkı kurallar hiç bozulmaz:
   // izin, izne çıkış boşluğu, istenmeyen gün/vardiya, dinlenme, art arda sınırı, hedef + maxExtra saat tavanı ve günlük kişi sayısı (ihtiyaç aynı zamanda üst sınırdır).
-  // Kalanı puanlanır: önce boş vardiyalar ve izin çıkış/dönüş nöbetleri dolar, aylık 16 / 8 sayıları tutar, kimse maxGap günden uzun boş kalmaz; sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
+  // Kalanı puanlanır: önce boş vardiyalar ve izin çıkış/dönüş nöbetleri dolar, aylık 16 / 8 sayıları (countSlack payıyla) tutar, kimse maxGap günden uzun boş kalmaz; sonra herkes hedef saatine yaklaşır; yetmeyen saat eşit paylaşılır.
   function generate(data, ym, rnd = Math.random) {
     for (const p of data.nurses) if ((p.fixedDays || {})[ym]) p.fixedDays[ym] = fixedDays(data, p, ym);  // eski işaret kalırsa dağıtılan vardiya elle yazılmış sanılır
-    let best;                                                           // 3 bağımsız denemenin en iyisi; boş vardiya, uzun boşluk ya da tutmayan 16 / 8 sayısı kaldıysa 8'e kadar dener
-    for (let k = 0; k < 3 || (k < 8 && best.gaps); k++) {
+    let best;                                                           // 5 bağımsız denemenin en iyisi (3 deneme her 4 dağıtımın birinde saatleri tam eşitleyemiyordu); boş vardiya, uzun boşluk ya da tutmayan 16 / 8 sayısı kaldıysa 8'e kadar dener
+    for (let k = 0; k < 5 || (k < 8 && best.gaps); k++) {
       const r = attempt(data, ym, rnd);
       if (!best || r.gaps < best.gaps || (r.gaps === best.gaps && r.score < best.score)) best = r;
     }
@@ -190,7 +191,9 @@
     const slot = (d, k) => { const m = need[d][k] - have[d][k]; return 160 * m * m; };
     // Hedefin altı en pahalı ve karesel (eksik saat tek kişide toplanmasın), sonra hedefi aşmak, sonra "gerekirse" vardiyası: 24'çü 9 nöbet (216) yerine 8 nöbet + 16 (208) alır
     const person = q => (q.hours < q.target ? 1.5 * (q.target - q.hours) + 0.15 * (q.target - q.hours) ** 2 : 3 * (q.hours - q.target)) + 4 * q.softs * q.softs;
-    const off = q => { let c = 0; for (const id in q.left) c += Math.abs(q.left[id]); return c; };  // aylık 16 / 8 sayısından sapma
+    const slack = rules.countSlack || 0;
+    const off = q => { let c = 0; for (const id in q.left) c += Math.max(0, Math.abs(q.left[id]) - slack); return c; };  // aylık 16 / 8 sayısından pay dışı sapma
+    const drift = q => { let c = 0; for (const id in q.left) c += Math.abs(q.left[id]); return c; };                  // pay içindeki sapma: yalnız saat eşitlemeye değerse
     const maxGap = rules.maxGap || Infinity;
     const idle = q => {                                                 // sınırı aşan boş gün + yazılmamış izin nöbeti sayısı
       let c = 0, run = q.lead;
@@ -202,7 +205,7 @@
     const cost = (touched, qs) => {
       let c = 0;
       for (const d of touched) for (const k of ks) c += slot(d, k);
-      for (const q of qs) c += person(q) + 160 * idle(q) + 160 * off(q);
+      for (const q of qs) c += person(q) + 160 * idle(q) + 160 * off(q) + 4 * drift(q);
       return c;
     };
     const at = {};                                                      // gün → o gün çalışabilecekler
@@ -299,7 +302,7 @@
       const { must, blocked } = leaveShifts(data, p, ym);
       for (const [id, want] of Object.entries(quota(data, p, ym))) {
         const have = Object.values(c).filter(v => v === id).length;
-        if (have !== want) (counts[p.id] = counts[p.id] || []).push(`${sh[id].name}: ${have}/${want}`);
+        if (Math.abs(have - want) > (data.rules.countSlack || 0)) (counts[p.id] = counts[p.id] || []).push(`${sh[id].name}: ${have}/${want}`);
       }
       for (let d = 1; d <= n; d++) {
         const k = p.id + '-' + d;

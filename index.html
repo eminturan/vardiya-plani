@@ -332,6 +332,7 @@
         <label><span><b>İzne nöbetle çıkış</b><small>İzinden önce bu kadar gün boş kalır, ondan önceki gün 16 ya da 24 yazılır. Örnek: 3 yazılırsa pazartesi izne çıkan kişi perşembe nöbettedir. 0 yazılırsa uygulanmaz.</small></span><span class="val"><input type="number" min="0" id="leaveExit"> gün</span></label>
         <label><span><b>İzinden nöbetle dönüş</b><small>İzinden sonraki ilk gün 16 ya da 24 yazılır.</small></span><span class="val"><input type="checkbox" id="leaveReturn"></span></label>
         <div id="counts"></div>
+        <label><span><b>Saatleri eşitlemek için sayı payı</b><small>Yukarıdaki 16 ve 8 sayıları kişiden kişiye en fazla bu kadar az ya da çok olabilir. Örnek: sayı 2, pay 1 ise 1, 2 ya da 3 kere yazılır. 0 yazılırsa sayı tam tutulur ama kişilerin saatleri arasında 24 saate varan fark kalabilir.</small></span><span class="val"><input type="number" min="0" id="countSlack"> kere</span></label>
       </div>
     </div>
     <div class="card">
@@ -366,7 +367,7 @@
 <!-- config.js: bu dalın adı. Dallar arasında kopyalanmaz; kayıtlar yalnız bu dala yazılır -->
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
-<script src="scheduler.js?v=16"></script>
+<script src="scheduler.js?v=17"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -377,7 +378,7 @@ const DEFAULT = {
     { id: 'S24', code: '24', name: '24 saat nöbet', hours: 24, color: '#dc2626', day: true,  night: true },
   ],
   need: { day: { weekday: 5, weekend: 5 }, night: { weekday: 5, weekend: 5 } },
-  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 4, leaveWeekends: true, leaveExit: 3, leaveReturn: true },
+  rules: { restAfter: 16, maxConsecutive: 5, maxOff: 4, maxTravel: 3, maxExtra: 8, maxGap: 4, leaveWeekends: true, leaveExit: 3, leaveReturn: true, countSlack: 1 },
   schedules: {},
 };
 // Eski kayıtlarda bulunmayan ayarları tamamlar
@@ -728,10 +729,10 @@ function renderSettings() {
   document.querySelectorAll('[data-need]').forEach(e => { const [k, w] = e.dataset.need.split('.'); e.value = data.need[k][w]; });
   $('#restAfter').value = data.rules.restAfter; $('#maxCons').value = data.rules.maxConsecutive;
   $('#maxExtra').value = data.rules.maxExtra; $('#maxGap').value = data.rules.maxGap; $('#maxOff').value = data.rules.maxOff; $('#maxTravel').value = data.rules.maxTravel;
-  $('#leaveExit').value = data.rules.leaveExit; for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).checked = data.rules[k];
+  $('#leaveExit').value = data.rules.leaveExit; $('#countSlack').value = data.rules.countSlack; for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).checked = data.rules[k];
   // Aylık 16 / 8 sayıları; yalnız değişince yeniden çizilir ki yazarken odak kaybolmasın
   const c = (data.rules.counts || {})[ym] || {}, box = $('#counts'), kinds = activeShifts().filter(s => !Scheduler.full(s)).sort((a, b) => b.hours - a.hours);
-  const html = `<div class="head"><span><b>24 çalışanların aylık vardiya sayısı</b><small>Ekip'te 24'ü ✓ olan herkese o ay tam bu kadar kere yazılır, kalan vardiyaları 24 olur. Boş bırakılırsa yalnızca saatini tamamlamak için gerektiği kadar, 0 yazılırsa hiç yazılmaz.</small></span>
+  const html = `<div class="head"><span><b>24 çalışanların aylık vardiya sayısı</b><small>Ekip'te 24'ü ✓ olan herkese o ay bu kadar kere yazılır (alttaki pay kadar oynayabilir), kalan vardiyaları 24 olur. Boş bırakılırsa yalnızca saatini tamamlamak için gerektiği kadar, 0 yazılırsa hiç yazılmaz.</small></span>
     <span style="flex:none;white-space:nowrap"><button class="icon" data-mv="-1" aria-label="Önceki ay">◀</button><b style="display:inline;text-transform:capitalize">${esc(monthName())}</b><button class="icon" data-mv="1" aria-label="Sonraki ay">▶</button></span></div>` +
     kinds.map(s => `<label><span>${cellHtml(s.id)} ${esc(s.name)}</span><span class="val"><input type="number" min="0" placeholder="oto" data-count="${esc(s.id)}"> kere</span></label>`).join('');
   if (box._html !== html) box.innerHTML = box._html = html;
@@ -756,6 +757,7 @@ $('#maxOff').onchange = e => { data.rules.maxOff = +e.target.value || 4; changed
 $('#maxGap').onchange = e => { data.rules.maxGap = +e.target.value || 4; changed(); };
 $('#maxTravel').onchange = e => { data.rules.maxTravel = +e.target.value || 3; changed(); };
 $('#leaveExit').onchange = e => { data.rules.leaveExit = Math.max(0, +e.target.value || 0); changed(); };
+$('#countSlack').onchange = e => { data.rules.countSlack = Math.max(0, Math.round(+e.target.value || 0)); changed(); };
 for (const k of ['leaveWeekends', 'leaveReturn']) $('#' + k).onchange = e => { data.rules[k] = e.target.checked; changed(); };
 $('#counts').onchange = e => {
   const all = data.rules.counts = data.rules.counts || {}, c = all[ym] = all[ym] || {}, id = e.target.dataset.count, v = e.target.value;
