@@ -248,7 +248,8 @@
         <div id="more">
         <button class="btn" id="clearShiftsBtn" title="Elle yazılanlar dahil bütün vardiyalar silinir; izinler, yol izinleri ve istenmeyen günler kalır">Vardiyaları temizle</button>
         <button class="btn" id="clearBtn" title="Vardiyalar, izinler ve istenmeyen günler silinir">Hepsini temizle</button>
-        <button class="btn" id="csvBtn">⬇ Excel (CSV)</button>
+        <button class="btn" id="xlsxBtn">⬇ Excel</button>
+        <button class="btn" id="csvBtn" title="Renksiz, düz metin tablo">⬇ CSV</button>
         <button class="btn" onclick="print()">🖨 Yazdır</button>
         </div>
       </div>
@@ -368,6 +369,7 @@
 <script src="config.js"></script>
 <!-- v: scheduler.js değişince artır, tarayıcı eski kopyayı kullanmasın -->
 <script src="scheduler.js?v=17"></script>
+<script src="excel.js?v=1"></script>
 <script>
 const LS = 'hv-data', LS_GH = 'hv-github', { LEAVE, TRAVEL } = Scheduler;
 const DEFAULT = {
@@ -662,12 +664,36 @@ $('#clearBtn').onclick = () => {
   for (const p of data.nurses) for (const k of ['offDays', 'fixedDays']) if (p[k]) delete p[k][ym];
   changed('Hepsini temizle'); toast(monthName() + ' tamamen boşaltıldı');
 };
+// Dışa aktarılan tablo; Excel ve CSV aynı satırları yazar. Hücre ya değer ya da { v, bg, fg, b }: renk ve kalın yazı yalnız Excel'de
+function exportRows() {
+  const [y, m] = ym.split('-').map(Number), days = Array.from({ length: Scheduler.daysIn(ym) }, (_, i) => i + 1), hrs = Scheduler.check(data, ym).hours;
+  const we = d => Scheduler.isWeekend(ym, d) ? '#f1f5f9' : undefined, num = x => x !== '' && !isNaN(x) ? +x : x, planned = Object.values(hrs).some(Boolean);
+  return [
+    ['Ad Soyad', ...days.map(d => ({ v: `${d} ${new Date(y, m - 1, d).toLocaleDateString('tr-TR', { weekday: 'short' })}`, bg: we(d) })), 'Toplam saat', 'Hedef'],
+    ...data.nurses.map(p => [p.name, ...days.map(d => {
+      const v = Scheduler.cell(data, p, ym, d), s = shiftById(v);
+      if (s) return { v: num(s.code), bg: s.color, fg: '#ffffff', b: true };
+      if (v === LEAVE || v === TRAVEL) return { v: v === LEAVE ? 'İZİN' : 'YOL', bg: '#e2e8f0', fg: '#64748b' };
+      return { v: Scheduler.dayOff(p, ym, d) ? '–' : '', bg: we(d), fg: '#94a3b8' };
+    }), { v: hrs[p.id], b: true }, +p.target || 0]),
+    ...Object.entries(Scheduler.PERIODS).map(([k, name]) => {            // "5/5" yazılmaz: CSV'yi açan Excel onu 5 Mayıs'a çevirir
+      const { weekday, weekend } = data.need[k];
+      return [{ v: `${name} (ihtiyaç ${weekday}${weekend === weekday ? '' : `, hafta sonu ${weekend}`})`, b: true }, ...days.map(d => {
+        const have = Scheduler.haveOf(data, ym, d, k), bad = planned && have !== Scheduler.needOf(data, ym, d, k);
+        return { v: have, b: true, bg: bad ? '#fee2e2' : we(d), fg: bad ? '#dc2626' : undefined };
+      }), '', ''];
+    }),
+  ];
+}
+$('#xlsxBtn').onclick = () => {
+  const rows = exportRows(), n = rows[0].length, widths = Array(n).fill(5.5);
+  widths[0] = Math.max(...rows.map(r => String(r[0].v ?? r[0]).length)) + 2; widths[n - 2] = widths[n - 1] = 8;
+  for (const c of rows[0]) if (c.v) c.v = c.v.replace(' ', '\n');         // gün adı her sütunda sayının altına gelsin
+  download(`vardiya-${ym}.xlsx`, xlsx(monthName(), rows, widths), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+};
 $('#csvBtn').onclick = () => {
-  const n = Scheduler.daysIn(ym), hrs = Scheduler.check(data, ym).hours;
-  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const rows = [['Ad Soyad', ...Array.from({ length: n }, (_, i) => i + 1), 'Toplam saat', 'Hedef']];
-  for (const p of data.nurses) rows.push([p.name, ...Array.from({ length: n }, (_, i) => { const v = Scheduler.cell(data, p, ym, i + 1); return v === LEAVE ? 'İZİN' : v === TRAVEL ? 'YOL' : shiftById(v)?.code || (Scheduler.dayOff(p, ym, i + 1) ? '–' : ''); }), hrs[p.id], p.target]);
-  download('vardiya-' + ym + '.csv', '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
+  const q = c => '"' + String(c.v ?? c).replace(/"/g, '""') + '"';
+  download('vardiya-' + ym + '.csv', '\ufeff' + exportRows().map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
 };
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
 

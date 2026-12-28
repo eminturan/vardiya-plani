@@ -3,7 +3,7 @@
 Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Veriler depodaki `data.json` dosyasında saklanır.
 
 ## Kurulum (bir kez)
-1. GitHub'da yeni bir depo açın (ör. `vardiya`) ve bu klasördeki dosyaları yükleyin: `index.html`, `scheduler.js`, `data.json`.
+1. GitHub'da yeni bir depo açın (ör. `vardiya`) ve bu klasördeki dosyaları yükleyin: `index.html`, `scheduler.js`, `excel.js`, `data.json`.
 2. Depo → **Settings → Pages** → Source: `Deploy from a branch`, Branch: `main` / `(root)` → Save.
    Birkaç dakika sonra sayfa `https://KULLANICI.github.io/vardiya/` adresinde açılır.
 3. Düzenleyecek kişi için token: GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate**.
@@ -16,6 +16,8 @@ Tek sayfalık, GitHub Pages üzerinde çalışan aylık vardiya planlayıcı. Ve
 3. **Çizelge**: ayı seçin → günlere tıklayıp **İzin**, **Yol izni** veya **Çalışmak istemiyor** seçin (hafta sonları **Ekip**'ten de gün gün kapatılabilir) → **Otomatik Dağıt** → gerekirse hücreye tıklayıp elle düzeltin → **Kaydet**. **Vardiyaları temizle** yalnız vardiyaları (elle yazılanlar dahil), **Hepsini temizle** izinleri ve istenmeyen günleri de siler.
 
 Üstteki **Geri al** (telefonda geri dönen ok) son değişikliği geri alır (dağıtım, temizleme, Ekip ve Ayarlar dahil, en çok 50 adım); bastıkça geriye gider. Sayfa yenilenince adımlar silinir. Kaydedilmiş bir değişiklik geri alındıysa yeniden **Kaydet**'e basın.
+
+**⬇ Excel** ekrandaki ayı renkli `.xlsx` dosyası olarak indirir; en altta her günün gündüz ve gece kişi sayısı yazar, ihtiyaçtan farklı olan gün kırmızıdır. **⬇ CSV** aynı tabloyu renksiz verir.
 
 Telefonda sekmeler ekranın altındadır; temizleme, Excel ve yazdırma **⋯** düğmesindedir. Çizelge'de isme dokununca o kişinin aylık takvimi açılır, oradan da giriş yapılabilir.
 

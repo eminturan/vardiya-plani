@@ -248,6 +248,26 @@ assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 7: 'YOL', 8: 'YOL', 9: 'YOL
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 6: 'YOL', 7: 'YOL', 8: 'YOL', 9: 'YOL', 10: 'IZ' } } })), ['x-6']);
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 7: 'YOL', 10: 'IZ' } } })), ['x-7']);
 assert.deepStrictEqual(ihlal(yol({ '2026-12': { x: { 30: 'YOL', 31: 'YOL' } }, '2027-01': { x: { 1: 'IZ' } } })), []);
+// Excel dosyası: geçerli zip (adlar, boyutlar, CRC), hücre adresleri, sayı / yazı ayrımı, renk ve özel karakterler
+const { xlsx } = require('./excel.js'), zlib = require('zlib');
+const kitap = Buffer.from(xlsx('Ocak 2027', [['Ad', ...Array.from({ length: 27 }, (_, i) => i + 1)], ['A & <B>', { v: 24, bg: '#dc2626', fg: '#ffffff' }, 'İZİN', '']], [20]));
+const parca = {};
+for (let i = 0; kitap.readUInt32LE(i) === 0x04034b50;) {
+  const boy = kitap.readUInt32LE(i + 18), ad = kitap.readUInt16LE(i + 26), icerik = kitap.subarray(i + 30 + ad, i + 30 + ad + boy);
+  // gzip aynı CRC'yi son 8 baytta saklar
+  assert.strictEqual(kitap.readUInt32LE(i + 14), zlib.gzipSync(icerik).readUInt32LE(zlib.gzipSync(icerik).length - 8), 'CRC tutmalı');
+  parca[kitap.toString('utf8', i + 30, i + 30 + ad)] = icerik.toString('utf8'); i += 30 + ad + boy;
+}
+assert.deepStrictEqual(Object.keys(parca).sort(), ['[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml']);
+assert.strictEqual(kitap.readUInt16LE(kitap.length - 12), 6, 'dizinde 6 dosya olmalı');
+assert.strictEqual(kitap.readUInt32LE(kitap.readUInt32LE(kitap.length - 6)), 0x02014b50, 'dizin gösterilen yerde başlamalı');
+const sayfa = parca['xl/worksheets/sheet1.xml'];
+assert.match(sayfa, /<c r="AB1" s="\d+"><v>27<\/v>/, '28. sütun AB olmalı');
+assert.match(sayfa, /<c r="A2"[^>]*t="inlineStr"><is><t[^>]*>A &amp; &lt;B&gt;<\/t>/);
+assert.match(sayfa, /<c r="B2" s="\d+"><v>24<\/v>/, 'sayı, yazı olarak değil sayı olarak yazılmalı');
+assert.match(sayfa, />İZİN</);
+assert.match(parca['xl/styles.xml'], /FFDC2626/); assert.match(parca['xl/workbook.xml'], /name="Ocak 2027"/);
+
 // Geri al: adımlar sondan başa döner, veriyi değiştirmeyen işlem adım sayılmaz, eski adımlar sınırda silinir
 const kayit = { gun: [] }, gecmis = S.history(kayit, 3);
 assert.strictEqual(gecmis.undo(), undefined, 'değişiklik yokken geri alınacak adım olmamalı');
